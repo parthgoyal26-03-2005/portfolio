@@ -1,0 +1,36 @@
+.toolkit { min-width: 0; }
+.heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 42px; }
+.heading .title { margin: 0; font-size: 38px; line-height: 1.2; font-weight: 700; overflow: clip; }
+.title > span { display: block; }
+.heading :global(.eyebrow) { margin-bottom: 18px; }
+.rails { padding-block: 0 12px; }
+.viewport { overflow: clip; mask-image: linear-gradient(to right,transparent,#000 3%,#000 97%,transparent); padding-block: 6px; }
+.viewport:focus-visible { outline-offset: -2px; }
+.track { display: flex; width: max-content; animation: drift 55s linear infinite; will-change: transform; }
+.group { display: flex; flex-shrink: 0; gap: 20px; padding: 0 20px 0 0; margin: 0; list-style: none; }
+.tech { width: 124px; min-height: 113px; padding: 22px 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 17px; color: #c9c6cf; border: 1px solid transparent; border-radius: 6px; transition: background .2s, border-color .2s, color .2s; }
+.tech img { width: 40px; height: 40px; object-fit: contain; flex-shrink: 0; transition: transform .25s; }
+.lightLogo { filter: invert(1); }
+.tech span { font-size: 12px; line-height: 1.4; text-align: center; overflow-wrap: anywhere; }
+.tech:hover { color: #fff; background: #ffffff05; border-color: #ffffff26; }
+.tech:hover img { transform: translateY(-4px); }
+.reverse { animation-direction: reverse; animation-duration: 65s; }
+.rails[data-visible=false] .track,.rails:hover .track,.rails:focus-within .track { animation-play-state: paused; }
+@keyframes drift { to { transform: translateX(-50%); } }
+@media (max-width: 767px) {
+  .heading { align-items: start; gap: 16px; margin-bottom: 28px; }
+  .heading .title { font-size: 29px; }
+  .group { gap: 8px; padding-right: 8px; }
+  .tech { width: 105px; min-height: 112px; }
+  .tech img { width: 36px; height: 36px; }
+  .tech span { font-size: 10px; }
+}
+@media (max-width: 359px) { .heading .title { font-size: 25px; } }
+@media (prefers-reduced-motion: reduce) {
+  .track { animation: none; will-change: auto; width: 100%; }
+  .viewport { overflow: visible; mask-image: none; }
+  .group { width: 100%; display: grid; grid-template-columns: repeat(auto-fit,minmax(100px,1fr)); gap: 8px; padding: 0; }
+  .group[aria-hidden=true] { display: none; }
+  .tech { width: auto; }
+  .tech,.tech img { transition: none; }
+}

@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import Image from "next/image";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Github } from "lucide-react";
+import { ArrowLeft, ArrowRight, Github } from "lucide-react";
 import { PROJECTS } from "@/app/lib/data";
 
 export function ProjectSlider() {
@@ -95,7 +95,7 @@ export function ProjectSlider() {
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 font-mono text-sm text-primary transition-colors hover:text-secondary"
                 >
-                  View project <ArrowUpRight className="h-4 w-4" />
+                  View project
                 </a>
                 <a
                   href={project.github}

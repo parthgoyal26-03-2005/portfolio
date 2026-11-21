@@ -12,6 +12,11 @@
 
 # testing
 /coverage
+/artifacts/
+
+# Satoshi permits own-site hosting, not font redistribution through repositories.
+/app/fonts/Satoshi-*.woff2
+/app/fonts/Satoshi-*.woff2.download
 
 # next.js
 /.next/

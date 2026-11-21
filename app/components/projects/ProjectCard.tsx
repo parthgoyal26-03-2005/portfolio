@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { ArrowUpRight, ExternalLink, Github, Terminal } from "lucide-react";
+import { ExternalLink, Github, Terminal } from "lucide-react";
 import type { Project } from "@/app/lib/data";
 import { cn } from "@/app/lib/utils";
 import { usePrefersReducedMotion } from "@/app/hooks/usePrefersReducedMotion";
@@ -127,7 +127,7 @@ export function FeaturedProjectCard({ project, className }: ProjectCardProps) {
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-2 font-mono text-sm text-primary transition-colors group-hover:text-secondary">
               Open project
-              <ArrowUpRight className="h-4 w-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+
             </span>
             {"github" in project && project.github && (
               <a
@@ -213,7 +213,7 @@ export function TallProjectCard({ project, className }: ProjectCardProps) {
                   Code
                 </a>
               )}
-              <ArrowUpRight className="h-5 w-5 text-primary transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+
             </div>
           </div>
         </div>
@@ -269,7 +269,7 @@ export function WideProjectCard({ project, className }: ProjectCardProps) {
         <div className="mt-5 flex items-center justify-between">
           <span className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-widest text-primary opacity-0 transition-opacity duration-300 group-hover:opacity-100">
             Explore project
-            <ArrowUpRight className="h-3.5 w-3.5" />
+
           </span>
           {"github" in project && project.github && (
             <a
@@ -337,7 +337,7 @@ export function CtaProjectCard({ project, className }: ProjectCardProps) {
           className="inline-flex items-center gap-2 rounded-full border border-primary/50 px-8 py-3 font-mono text-sm uppercase tracking-wider text-primary transition-all duration-300 hover:bg-primary/10 hover:shadow-[0_0_24px_rgba(124,58,237,0.25)]"
         >
           View Repository
-          <ArrowUpRight className="h-4 w-4" />
+
         </a>
       </div>
     </div>

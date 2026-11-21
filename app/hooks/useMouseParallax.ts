@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 export type ParallaxPoint = { x: number; y: number };
+const restingPoint: ParallaxPoint = { x: 0, y: 0 };
 
 /**
  * Normalized pointer position in [-1, 1] relative to a container.
@@ -17,10 +18,7 @@ export function useMouseParallax(
   const latest = useRef<ParallaxPoint>({ x: 0, y: 0 });
 
   useEffect(() => {
-    if (!enabled) {
-      setPoint({ x: 0, y: 0 });
-      return;
-    }
+    if (!enabled) return;
 
     const onMove = (e: MouseEvent) => {
       const el = containerRef.current;
@@ -65,5 +63,5 @@ export function useMouseParallax(
     };
   }, [containerRef, enabled]);
 
-  return point;
+  return enabled ? point : restingPoint;
 }

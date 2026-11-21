@@ -1,0 +1,154 @@
+{
+  "id": "kitten-white",
+  "author": "Last tick",
+  "width": 128,
+  "height": 128,
+  "clips": {
+    "idle": {
+      "frames": [
+        "animations/idle/0.webp"
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "walk": {
+      "frames": [
+        "animations/walk/south/0.webp",
+        "animations/walk/south/1.webp",
+        "animations/walk/south/2.webp",
+        "animations/walk/south/3.webp"
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "sleep": {
+      "frames": [
+        "animations/sleep/0.webp",
+        "animations/sleep/1.webp"
+      ],
+      "fps": 2,
+      "loop": true
+    },
+    "reaction": {
+      "frames": [
+        "animations/leftClick/0.webp",
+        "animations/leftClick/1.webp",
+        "animations/leftClick/2.webp"
+      ],
+      "fps": 6,
+      "loop": false
+    },
+    "yawn": {
+      "frames": [
+        "animations/yawn/0.webp",
+        "animations/yawn/1.webp",
+        "animations/yawn/2.webp",
+        "animations/yawn/3.webp",
+        "animations/yawn/4.webp",
+        "animations/yawn/5.webp",
+        "animations/yawn/6.webp",
+        "animations/yawn/7.webp"
+      ],
+      "fps": 8,
+      "loop": false
+    }
+  },
+  "directionalWalk": {
+    "south": {
+      "frames": [
+        "animations/walk/south/0.webp",
+        "animations/walk/south/1.webp",
+        "animations/walk/south/2.webp",
+        "animations/walk/south/3.webp"
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "north": {
+      "frames": [
+        "animations/walk/north/0.webp",
+        "animations/walk/north/1.webp",
+        "animations/walk/north/2.webp",
+        "animations/walk/north/3.webp"
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "east": {
+      "frames": [
+        "animations/walk/east/0.webp",
+        "animations/walk/east/1.webp",
+        "animations/walk/east/2.webp",
+        "animations/walk/east/3.webp",
+        "animations/walk/east/4.webp",
+        "animations/walk/east/5.webp",
+        "animations/walk/east/6.webp",
+        "animations/walk/east/7.webp"
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "west": {
+      "frames": [
+        "animations/walk/west/0.webp",
+        "animations/walk/west/1.webp",
+        "animations/walk/west/2.webp",
+        "animations/walk/west/3.webp",
+        "animations/walk/west/4.webp",
+        "animations/walk/west/5.webp",
+        "animations/walk/west/6.webp",
+        "animations/walk/west/7.webp"
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "southwest": {
+      "frames": [
+        "animations/walk/southwest/0.webp",
+        "animations/walk/southwest/1.webp",
+        "animations/walk/southwest/2.webp",
+        "animations/walk/southwest/3.webp",
+        "animations/walk/southwest/4.webp",
+        "animations/walk/southwest/5.webp"
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "southeast": {
+      "frames": [
+        "animations/walk/southeast/0.webp",
+        "animations/walk/southeast/1.webp",
+        "animations/walk/southeast/2.webp",
+        "animations/walk/southeast/3.webp",
+        "animations/walk/southeast/4.webp",
+        "animations/walk/southeast/5.webp"
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "northeast": {
+      "frames": [
+        "animations/walk/northeast/0.webp",
+        "animations/walk/northeast/1.webp",
+        "animations/walk/northeast/2.webp",
+        "animations/walk/northeast/3.webp",
+        "animations/walk/northeast/4.webp",
+        "animations/walk/northeast/5.webp"
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "northwest": {
+      "frames": [
+        "animations/walk/northwest/0.webp",
+        "animations/walk/northwest/1.webp",
+        "animations/walk/northwest/2.webp",
+        "animations/walk/northwest/3.webp",
+        "animations/walk/northwest/4.webp",
+        "animations/walk/northwest/5.webp"
+      ],
+      "fps": 8,
+      "loop": true
+    }
+  }
+}

@@ -3,10 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "fonts:prepare": "node scripts/prepare-fonts.cjs",
+    "predev": "npm run fonts:prepare",
     "dev": "next dev",
+    "prebuild": "npm run fonts:prepare",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "node --test app/api/contact/route.test.mjs app/components/neko/neko.test.mjs app/components/cinematic/story-progress.test.mjs",
+    "test:browser": "node scripts/verify-browser.cjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

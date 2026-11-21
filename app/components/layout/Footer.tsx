@@ -1,35 +1,36 @@
+import { ArrowUp } from "lucide-react";
+import Link from "next/link";
 import { SITE, SOCIAL_LINKS } from "@/app/lib/data";
-import { FadeIn } from "@/app/components/animations/FadeIn";
-import { ContactSection } from "@/app/components/sections/ContactSection";
+import { COPY } from "@/app/lib/portfolio";
 
 export function Footer() {
   return (
-    <FadeIn>
-      <footer className="section-x mt-8 border-t border-glass-stroke bg-surface-container-lowest py-10 sm:py-12">
-        <ContactSection />
-
-        <div className="container-site flex flex-col items-center justify-between gap-6 md:flex-row md:gap-8">
-          <div className="font-display text-lg font-semibold text-primary sm:text-xl">
-            {SITE.name}
-          </div>
-          <p className="text-center font-mono text-xs text-text-muted sm:text-sm">
-            © {SITE.year} Digital Craftsman • Built with Next.js
-          </p>
-          <div className="flex flex-wrap justify-center gap-5 sm:gap-6">
-            {SOCIAL_LINKS.map((link) => (
-              <a
-                key={link.label}
-                href={link.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-mono text-xs text-text-muted transition-colors duration-200 hover:text-primary sm:text-sm"
-              >
-                {link.label}
-              </a>
-            ))}
-          </div>
+    <footer className="site-footer section-shell">
+      <div className="footer-top">
+        <Link className="wordmark" href="/#hero">
+          parth<span>space</span>
+          <span className="brand-stop">.</span>
+        </Link>
+        <div className="footer-links">
+          {SOCIAL_LINKS.filter((link) => link.label !== "Email").map((link) => (
+            <a
+              href={link.href}
+              key={link.label}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {link.label}
+            </a>
+          ))}
         </div>
-      </footer>
-    </FadeIn>
+        <Link className="icon-button" href="/#hero" aria-label="Back to top">
+          <ArrowUp size={18} />
+        </Link>
+      </div>
+      <div className="footer-bottom">
+        <span>{SITE.year} Parth Goyal</span>
+        <span>{COPY.footer}</span>
+      </div>
+    </footer>
   );
 }

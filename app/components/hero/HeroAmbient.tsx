@@ -8,7 +8,6 @@ import {
   type MotionValue,
 } from "framer-motion";
 import { usePrefersReducedMotion } from "@/app/hooks/usePrefersReducedMotion";
-import type { ParallaxPoint } from "@/app/hooks/useMouseParallax";
 
 type HeroAmbientProps = {
   mouseX: MotionValue<number>;
@@ -46,8 +45,6 @@ export function HeroAmbient({ mouseX, mouseY }: HeroAmbientProps) {
   const purpleY = useTransform(mouseY, [-1, 1], [-30, 30]);
   const blueX = useTransform(mouseX, [-1, 1], [30, -30]);
   const blueY = useTransform(mouseY, [-1, 1], [25, -25]);
-  const centerX = useTransform(mouseX, [-1, 1], [-15, 15]);
-  const centerY = useTransform(mouseY, [-1, 1], [-10, 10]);
 
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden">

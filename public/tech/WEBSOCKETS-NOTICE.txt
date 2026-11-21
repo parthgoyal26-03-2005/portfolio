@@ -1,0 +1,6 @@
+WebSocket logo
+Vector matching the WebSockets symbol supplied and approved by the user.
+Source: https://github.com/gilbarbara/logos/blob/main/logos/websocket.svg
+Matching artwork and CC0 record: https://commons.wikimedia.org/wiki/File:Websocket_logo.svg
+License: CC0 1.0 Universal - https://creativecommons.org/publicdomain/zero/1.0/
+The SVG geometry is unchanged; CSS inversion supplies contrast on the dark background.

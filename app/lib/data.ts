@@ -1,6 +1,6 @@
 export const SITE = {
   name: "PARTH GOYAL",
-  tagline: "Information Technology student and full-stack developer",
+  tagline: "Full-Stack Software Engineer & Product Builder",
   email: "pg962359@gmail.com",
   location: "India, New Delhi",
   year: new Date().getFullYear(),
@@ -120,7 +120,7 @@ export const PROJECTS = [
     id: "darkcomms",
     title: "DarkComms",
     description:
-      "Real-time chat application using WebSockets with instant messaging and support for multiple active chatrooms. WebSocket delivery reduced latency by 180ms compared with traditional HTTP polling.",
+      "Real-time chat application using WebSockets with instant messaging, multiple active chatrooms, and persisted message history.",
     tags: ["ReactJS", "WebSockets", "Express.js", "Tailwind CSS", "Clerk Auth"],
     href: "https://dark-comms.vercel.app/",
     github: "https://github.com/parthgoyal26-03-2005/DarkComms",
@@ -135,7 +135,7 @@ export const PROJECTS = [
     id: "melody",
     title: "Melody",
     description:
-      "Spotify-inspired music player interface with responsive layouts, interactive playback controls, seek controls, volume adjustment, progress tracking, and playlist interaction.",
+      "Spotify-inspired music player interface with responsive layouts, local-track playback, play/pause, track navigation, seeking, and progress tracking.",
     tags: ["ReactJS", "Tailwind CSS", "State Management"],
     href: "https://melody-song-app.vercel.app/",
     github: "https://github.com/parthgoyal26-03-2005/melody-song-app-",
@@ -150,7 +150,7 @@ export const PROJECTS = [
     id: "planora",
     title: "Planora",
     description:
-      "Kanban-style task management application with dynamic boards, task organization, and drag-and-drop workflows. Designed REST APIs and integrated MongoDB for task management, authentication, and real-time state updates.",
+      "Kanban-style task management application with dynamic boards, task organization, cross-section drag-and-drop workflows, and an Express/MongoDB backend with JWT authentication.",
     tags: ["ReactJS", "MongoDB", "Express.js", "Node.js", "Tailwind"],
     href: "https://planora-one.vercel.app/",
     github: "https://github.com/parthgoyal26-03-2005/planora-app",
@@ -176,6 +176,6 @@ export const PROJECTS = [
 ] as const;
 
 export const IMAGES = {
-  heroOrb: "/parthgoyal.jpeg",
-  portrait: "/parthjpeg.jpeg",
+  heroOrb: "/parth-goyal-latest.jpeg",
+  portrait: "/parth-goyal-latest.jpeg",
   } as const;

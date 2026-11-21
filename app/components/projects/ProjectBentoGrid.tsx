@@ -5,7 +5,6 @@ import { PROJECTS } from "@/app/lib/data";
 import { MOTION_VIEWPORT } from "@/app/lib/constants";
 import { bentoCardReveal, bentoStagger } from "@/app/lib/motion";
 import {
-  CtaProjectCard,
   FeaturedProjectCard,
   TallProjectCard,
   WideProjectCard,

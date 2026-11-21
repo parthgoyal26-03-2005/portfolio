@@ -1,168 +1,239 @@
 "use client";
 
-import { useState } from "react";
-import { CheckCircle, Loader2, Mail } from "lucide-react";
-import { SITE } from "@/app/lib/data";
-import { FadeIn } from "@/app/components/animations/FadeIn";
-import { Section } from "@/app/components/layout/Section";
-import { Button } from "@/app/components/ui/Button";
-import { FormField } from "@/app/components/ui/FormField";
-import { GlassCard } from "@/app/components/ui/GlassCard";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { CheckCircle2, Loader2, Mail, RefreshCw, Send, Download } from "lucide-react";
+import { SITE, SOCIAL_LINKS } from "@/app/lib/data";
+import { CONTACT_COPY as copy, CONTACT_LIMITS } from "@/app/lib/contact-copy";
+import { PROFILE } from "@/app/lib/portfolio";
 
-type Status = "idle" | "loading" | "success" | "error";
+type Status = "idle" | "pending" | "success" | "error";
 
 export function ContactSection() {
   const [status, setStatus] = useState<Status>("idle");
-  const [errorMsg, setErrorMsg] = useState("");
+  const [error, setError] = useState("");
+  const [formOpen, setFormOpen] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  const retry = useRef<{ body: string; key: string } | null>(null);
+  const statusMessage = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (formOpen) document.getElementById("contact-name")?.focus();
+  }, [formOpen]);
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    const body = {
-      name: fd.get("name") as string,
-      email: fd.get("email") as string,
-      message: fd.get("message") as string,
-    };
+  useEffect(
+    () => () => {
+      request.current?.abort();
+      request.current = null;
+    },
+    [],
+  );
+  useEffect(() => {
+    if (status === "success" || status === "error")
+      statusMessage.current?.focus();
+  }, [status]);
 
-    setStatus("loading");
-    setErrorMsg("");
-
-    try {
-      const res = await fetch("/api/contact", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json();
-
-      if (!res.ok) {
-        setErrorMsg(data.error ?? "Something went wrong.");
-        setStatus("error");
-      } else {
-        setStatus("success");
-        (e.target as HTMLFormElement).reset();
-      }
-    } catch {
-      setErrorMsg("Network error — please try again.");
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (request.current) return;
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const name = String(data.get("name") ?? "").trim();
+    const email = String(data.get("email") ?? "").trim();
+    const message = String(data.get("message") ?? "").trim();
+    if (!name || !email || !message) {
+      setError(copy.errors.invalid);
       setStatus("error");
+      return;
+    }
+
+    const controller = new AbortController();
+    request.current = controller;
+    setStatus("pending");
+    setError("");
+    const timer = setTimeout(() => controller.abort(), 15_000);
+    try {
+      const body = JSON.stringify({ name, email, message });
+      if (retry.current?.body !== body)
+        retry.current = { body, key: crypto.randomUUID() };
+      const response = await fetch("/api/contact", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": retry.current.key,
+        },
+        body,
+        signal: controller.signal,
+      });
+      const result: unknown = await response.json();
+      if (request.current !== controller) return;
+      if (!response.ok) {
+        const serverError =
+          result && typeof result === "object" && "error" in result
+            ? result.error
+            : null;
+        const knownError = Object.values(copy.errors).find(
+          (value) => value === serverError,
+        );
+        setError(knownError ?? copy.errors.failed);
+        setStatus("error");
+        return;
+      }
+      if (
+        !result ||
+        typeof result !== "object" ||
+        !("success" in result) ||
+        result.success !== true
+      ) {
+        throw new Error("Invalid response");
+      }
+      form.reset();
+      retry.current = null;
+      setStatus("success");
+    } catch {
+      if (request.current === controller) {
+        setError(copy.errors.timeout);
+        setStatus("error");
+      }
+    } finally {
+      clearTimeout(timer);
+      if (request.current === controller) request.current = null;
     }
   }
 
+  const pending = status === "pending";
   return (
-    <Section id="contact" ambient="purple" className="pt-0!">
-      <GlassCard className="relative overflow-hidden rounded-3xl p-6 sm:p-10 md:p-14 lg:p-16">
-        <div
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(124,58,237,0.12)_0%,transparent_70%)]"
-          aria-hidden
-        />
-
-        <div className="relative z-10 grid grid-cols-1 items-center gap-10 md:grid-cols-2 md:gap-14 lg:gap-16">
-          <FadeIn>
-            <div className="mb-4 flex items-center gap-3">
-              <span className="h-px w-12 bg-primary" />
-              <span className="font-mono-label text-primary">Contact</span>
-            </div>
-            <h2 className="font-display text-3xl font-bold leading-tight text-on-surface sm:text-4xl md:text-5xl">
-              Let&apos;s build <br />
-              <span className="text-secondary italic">the future</span> together.
+    <section
+      id="contact"
+      className="section-band contact-section"
+      aria-labelledby="contact-heading"
+    >
+      <div className="section-shell">
+        <div className="contact-layout">
+          <div>
+            <p className="eyebrow">Have something in mind?</p>
+            <h2 id="contact-heading" className="section-heading">
+              LET&apos;S BUILD<br />SOMETHING <span>TOGETHER.</span>
             </h2>
-            <p className="mt-6 text-base leading-relaxed text-on-surface-variant sm:text-lg sm:leading-8">
-              Open for high-impact collaborations and architectural consulting.
-              If you have a vision that requires technical precision,
-              let&apos;s talk.
-            </p>
-            <div className="mt-8 flex items-center gap-4">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full glass-card transition-colors duration-300 hover:bg-primary/20">
-                <Mail className="h-5 w-5 text-primary" />
-              </div>
-              <div>
-                <p className="font-mono-label text-text-muted">Inquiries</p>
-                <a
-                  href={`mailto:${SITE.email}`}
-                  className="text-base text-on-surface transition-colors hover:text-primary sm:text-lg"
-                >
-                  {SITE.email}
-                </a>
-              </div>
-            </div>
-          </FadeIn>
-
-          <FadeIn delay={0.12}>
-            <GlassCard
-              padding="md"
-              rounded="2xl"
-              className="relative shadow-2xl sm:p-8 md:p-10"
+            <p>{copy.description}</p>
+            <a
+              href={`mailto:${SITE.email}`}
+              className="text-link contact-email"
             >
-              <div
-                className="pointer-events-none absolute -top-12 -right-12 h-48 w-48 rounded-full bg-primary/10 blur-[80px]"
-                aria-hidden
-              />
-
-              {status === "success" ? (
-                <div className="relative z-10 flex flex-col items-center gap-4 py-10 text-center">
-                  <CheckCircle className="h-14 w-14 text-emerald-400" />
-                  <h3 className="font-display text-xl font-semibold text-on-surface">
-                    Message sent!
-                  </h3>
-                  <p className="font-mono text-sm text-text-muted">
-                    I&apos;ll get back to you soon at your email.
-                  </p>
-                  <button
-                    onClick={() => setStatus("idle")}
-                    className="mt-2 font-mono text-xs text-primary underline"
+              <Mail size={18} aria-hidden="true" /> {SITE.email}
+            </a>
+            <ul className="contact-socials" aria-label="Social profiles">
+              {SOCIAL_LINKS.filter(
+                (link) => !link.href.startsWith("mailto:"),
+              ).map((link) => (
+                <li key={link.href}>
+                  <a
+                    href={link.href}
+                    className="text-link"
+                    target="_blank"
+                    rel="noopener noreferrer"
                   >
-                    Send another
-                  </button>
-                </div>
-              ) : (
-                <form
-                  className="relative z-10 space-y-6"
-                  onSubmit={handleSubmit}
-                >
-                  <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-                    <FormField name="name" label="Name" placeholder="John Doe" required />
-                    <FormField
-                      name="email"
-                      label="Email"
-                      placeholder="john@example.com"
-                      type="email"
-                      required
-                    />
-                  </div>
-                  <FormField
-                    name="message"
-                    label="Project Brief"
-                    placeholder="Tell me about your vision..."
-                    multiline
-                    rows={4}
-                    required
-                  />
-
-                  {status === "error" && (
-                    <p className="font-mono text-xs text-rose-400">{errorMsg}</p>
-                  )}
-
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    className="w-full rounded-xl!"
-                    disabled={status === "loading"}
-                  >
-                    {status === "loading" ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Transmitting…
-                      </>
-                    ) : (
-                      "Transmit Message"
-                    )}
-                  </Button>
-                </form>
-              )}
-            </GlassCard>
-          </FadeIn>
+                    {link.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="contact-conversation">
+            <button className="button button-secondary" type="button" aria-expanded={formOpen} aria-controls="contact-form-panel" onClick={() => setFormOpen(!formOpen)}><Mail size={18} /> Get in touch </button>
+            <a href={PROFILE.resume} className="text-link" target="_blank" rel="noopener noreferrer">View resume <Download size={16} /></a>
+          </div>
         </div>
-      </GlassCard>
-    </Section>
+          <div id="contact-form-panel" className="contact-form-panel" hidden={!formOpen}>
+            <p
+              id="contact-status"
+              className={status === "error" ? "form-error" : "form-note"}
+              ref={statusMessage}
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+              tabIndex={-1}
+            >
+              {status === "success"
+                ? copy.success
+                : status === "error"
+                  ? error
+                  : pending
+                    ? copy.pending
+                    : ""}
+            </p>
+            {status === "success" ? (
+              <div className="form-success">
+                <CheckCircle2 size={24} aria-hidden="true" />
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => setStatus("idle")}
+                >
+                  <Send size={16} aria-hidden="true" /> {copy.another}
+                </button>
+              </div>
+            ) : (
+              <form
+                className="contact-form"
+                onSubmit={handleSubmit}
+                aria-busy={pending}
+                aria-describedby="contact-status"
+              >
+                <div className="field">
+                  <label htmlFor="contact-name">{copy.name}</label>
+                  <input
+                    id="contact-name"
+                    name="name"
+                    autoComplete="name"
+                    required
+                    maxLength={CONTACT_LIMITS.name}
+                    disabled={pending}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="contact-email">{copy.email}</label>
+                  <input
+                    id="contact-email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    maxLength={CONTACT_LIMITS.email}
+                    disabled={pending}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="contact-message">{copy.message}</label>
+                  <textarea
+                    id="contact-message"
+                    name="message"
+                    rows={5}
+                    required
+                    maxLength={CONTACT_LIMITS.message}
+                    disabled={pending}
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="button button-primary"
+                  disabled={pending}
+                >
+                  {pending ? (
+                    <Loader2 size={18} aria-hidden="true" />
+                  ) : status === "error" ? (
+                    <RefreshCw size={18} aria-hidden="true" />
+                  ) : (
+                    <Send size={18} aria-hidden="true" />
+                  )}
+                  {pending
+                    ? copy.pending
+                    : status === "error"
+                      ? copy.retry
+                      : copy.submit}
+                </button>
+              </form>
+            )}
+          </div>
+      </div>
+    </section>
   );
 }
