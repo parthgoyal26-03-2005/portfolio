@@ -11,6 +11,22 @@ const UUID_PATTERN = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a
 const attempts = new Map<string, { expires: number; count: number }>();
 const localInbox = new Map<string, { expires: number; text: string }>();
 
+function deliveryAvailable(hosted:boolean) {
+  return Boolean(process.env.RESEND_FROM_EMAIL?.trim() && process.env.RESEND_API_KEY?.trim() &&
+    process.env.PRESS_ENABLE_DELIVERY === "yes" && (!hosted || process.env.VERCEL_ENV === "production"));
+}
+
+function isLocalInbox(url:URL,hosted:boolean) {
+  return !hosted && ["localhost","127.0.0.1","[::1]"].includes(url.hostname) && process.env.PORTFOLIO_TEST_INBOX === "1";
+}
+
+export async function GET(request:Request) {
+  const hosted=process.env.VERCEL==="1";
+  return NextResponse.json({available:deliveryAvailable(hosted)||isLocalInbox(new URL(request.url),hosted)},{
+    headers:{"Cache-Control":"no-store","X-Robots-Tag":"noindex"},
+  });
+}
+
 function errorResponse(error: string, status: number) {
   return NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
 }
@@ -58,7 +74,7 @@ export async function POST(request: Request) {
   const url = new URL(request.url);
   const origin = request.headers.get("origin");
   const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-  const local = !hosted && loopback && process.env.PORTFOLIO_TEST_INBOX === "1";
+  const local = isLocalInbox(url,hosted);
   // Hosted delivery only accepts requests from the portfolio, never previews.
   const expected = hosted ? "https://www.parthspace.in" : url.origin;
   if (origin !== expected && (hosted || origin !== `http://${request.headers.get("host")}` || !loopback)) {
@@ -109,8 +125,7 @@ export async function POST(request: Request) {
     return errorResponse(errors.invalid, 400);
   }
   const from = process.env.RESEND_FROM_EMAIL?.trim();
-  if (!local && (!from || !process.env.RESEND_API_KEY?.trim() ||
-    process.env.PRESS_ENABLE_DELIVERY !== "yes" || (hosted && process.env.VERCEL_ENV !== "production"))) {
+  if (!local && !deliveryAvailable(hosted)) {
     return errorResponse(errors.unavailable, 503);
   }
 

@@ -4,7 +4,7 @@ import { PROFILE } from "@/app/lib/portfolio";
 import { SOCIAL_LINKS } from "@/app/lib/data";
 
 const title = "Parth Goyal | Freelance Full-Stack Developer in New Delhi";
-const description = "Parth Goyal builds custom React and Next.js web apps, Shopify storefronts, APIs and real-time products. Explore selected projects and freelance services.";
+const description = "Parth Goyal, a freelance full-stack developer in New Delhi, India. Explore React and Next.js apps, Shopify storefronts, backend APIs and AI integrations.";
 const url = "https://www.parthspace.in/";
 
 export const metadata: Metadata = {
@@ -18,6 +18,8 @@ export const metadata: Metadata = {
 export default function Home() {
   const person = {
     "@context": "https://schema.org", "@type": "Person", name: PROFILE.name, url,
+    "@id": url+"#parth-goyal",
+    image: url+"parth-goyal-latest.jpeg",
     jobTitle: "Freelance full-stack developer",
     homeLocation: { "@type": "City", name: "New Delhi" },
     sameAs: SOCIAL_LINKS.filter((link) => link.href.startsWith("https:")).map((link) => link.href),

@@ -1,5 +1,7 @@
 import { ArrowUp } from "lucide-react";
 import Link from "next/link";
+import Image from "next/image";
+import mark from "@/app/components/press/brand-ink.svg";
 import { SITE, SOCIAL_LINKS } from "@/app/lib/data";
 import { COPY } from "@/app/lib/portfolio";
 
@@ -7,9 +9,8 @@ export function Footer() {
   return (
     <footer className="site-footer section-shell">
       <div className="footer-top">
-        <Link className="wordmark" href="/#hero">
-          parth<span>space</span>
-          <span className="brand-stop">.</span>
+        <Link className="wordmark" href="/#hero" aria-label="ParthSpace home">
+          <Image unoptimized src={mark} width={40} height={42} alt="" />
         </Link>
         <div className="footer-links">
           {SOCIAL_LINKS.filter((link) => link.label !== "Email").map((link) => (

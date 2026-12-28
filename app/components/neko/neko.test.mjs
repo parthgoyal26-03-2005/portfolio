@@ -50,6 +50,19 @@ test("invalid dimensions remain inert without corrupting coordinates", () => {
   assert.equal(state.y, 0);
 });
 
+test("gentle walking accelerates smoothly and does not exceed its configured speed", () => {
+  const c = new NekoController(approved(), .067);
+  c.setPointer({ x: 300, y: 45 });
+  const first = c.tick(50, bounds);
+  const second = c.tick(50, bounds);
+  assert.ok(second.x - first.x > first.x);
+  for (let i = 0, previous = second; i < 25; i++) {
+    const current = c.tick(50, bounds);
+    assert.ok(Math.hypot(current.x - previous.x, current.y - previous.y) <= 3.351);
+    previous = current;
+  }
+});
+
 test("verified variable frame durations override FPS", () => {
   const c = { ...clip("idle"), durationsMs: [75, 225] };
   assert.equal(nekoFrameIndex(c, 74), 0);

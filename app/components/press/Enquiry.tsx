@@ -21,7 +21,16 @@ export default function Enquiry({dialog}:{dialog:RefObject<HTMLDialogElement|nul
  const [error,report]=useState("");
  const key=useRef("");
  const busy=useRef(false);
+ const checking=useRef(false);
+ const [available,setAvailability]=useState<boolean|null>(null);
  const done=["local","sent"].includes(phase);
+ function checkAvailability(){
+  if(checking.current||available!==null)return;
+  checking.current=true;
+  void fetch("/api/contact",{cache:"no-store",signal:AbortSignal.timeout(4500)})
+   .then(r=>r.ok?r.json():null).then(value=>{if(typeof value?.available==="boolean")setAvailability(value.available)})
+   .catch(()=>{}).finally(()=>{checking.current=false});
+ }
  async function send(event:FormEvent<HTMLFormElement>){
   event.preventDefault();
   if(busy.current)return;
@@ -32,8 +41,9 @@ export default function Enquiry({dialog}:{dialog:RefObject<HTMLDialogElement|nul
   set("pending");report("");
   try{
    const response=await fetch("/api/contact",{method:"POST",body:JSON.stringify(data),headers:{"Content-Type":"application/json","Idempotency-Key":key.current},signal:AbortSignal.timeout(15000)});
-   const receipt=await response.json();
-   if(!response.ok||!(receipt.success===true||receipt.detail==="local")){
+   // The edge firewall can return a plain-text 429 before the API runs.
+   const receipt=response.ok?await response.json():null;
+   if(!response.ok||!(receipt?.success===true||receipt?.detail==="local")){
      report(response.status===429?"Please wait a minute before retrying.":response.status===503?"Online enquiries are temporarily unavailable. Please email me directly.":"We couldn't confirm receipt. Retry or open your mail app.");
      set("error");return;
    }
@@ -41,7 +51,7 @@ export default function Enquiry({dialog}:{dialog:RefObject<HTMLDialogElement|nul
   }catch{report("We couldn't confirm receipt. Retry or open your mail app.");set("error")}
   finally{busy.current=false}
  }
- return <dialog ref={dialog} className={s.enquiry} aria-labelledby="project-title" onClose={()=>{if(done)set("idle")}}>
+ return <dialog ref={dialog} className={s.enquiry} aria-labelledby="project-title" onFocus={checkAvailability} onClose={()=>{setAvailability(null);if(done)set("idle")}}>
   <button type="button" aria-label="Close enquiry" onClick={()=>dialog.current?.close()}><X/></button>
   <small>Project enquiry</small>
   <h2 id="project-title">Let’s build something great<b>.</b></h2>
@@ -49,7 +59,7 @@ export default function Enquiry({dialog}:{dialog:RefObject<HTMLDialogElement|nul
     <h3>{phase==="local"?"Local test received":"Enquiry accepted"}</h3>
     <p>{phase==="local"?"The preview inbox received your enquiry. No external email was sent.":"The mail service accepted your enquiry. Thanks for getting in touch."}</p>
     <button className={s.black} onClick={()=>dialog.current?.close()}>Done</button>
-   </div>:<>
+   </div>:available===false?<p role="status">Online enquiries are currently unavailable. Please email me directly.</p>:<>
    <p>Tell me a little about your project, and let’s see how I can help.</p>
    <form onSubmit={send} aria-busy={phase==="pending"} onChange={()=>{key.current="";if(error){report("");set("idle")}}}>
     <fieldset disabled={phase==="pending"}>

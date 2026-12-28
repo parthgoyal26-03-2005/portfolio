@@ -1,11 +1,11 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import {ArrowDown,ArrowUp,CornerDownLeft,Plus,Menu,X,Download} from "lucide-react";
 import {PROFILE,JOURNEY} from "@/app/lib/portfolio";
 import {SOCIAL_LINKS} from "@/app/lib/data";
 import {RESUME_TOOLKIT} from "@/app/lib/toolkit";
-import {LiveStats} from "@/app/components/sections/LiveStats";
 import Companion from "./Companion";
 import press from "./pg.webp";
 import enter from "./enter.webp";
@@ -13,13 +13,15 @@ import {useMotion} from "./motion";
 import {Showcase} from "./Showcase";
 import {keys} from "./keys";
 import portrait from "./parth.webp";
-import mark from "./A-light.svg";
-import reverse from "./A-dark.svg";
+import mark from "./brand-ink.svg";
+import reverse from "./brand-ivory.svg";
+import {ResumeDialog, warmResume} from "./Resume";
 import Enquiry,{EmailActions} from "./Enquiry";
 import {Artwork} from "./Artwork";
 import s from "./press.module.css";
 
 const nav=["Work","Toolkit","About","Experience","Services","Contact"];
+const LiveStats=dynamic(()=>import("@/app/components/sections/LiveStats").then(module=>module.LiveStats));
 const groups=["Frontend","Backend","Databases","AI & ML","DevOps & tools"];
 const services=[
  ["Websites & storefronts","A responsive marketing site or Shopify theme with product galleries, mobile navigation and inquiry flows.","Newora Jewels"],
@@ -69,6 +71,19 @@ export default function Press(){
  const [stats,load]=useState(false);
  const [role,chooseRole]=useState(0);
  const dialog=useRef<HTMLDialogElement>(null);
+ const resume=useRef<HTMLDialogElement>(null);
+ const [resumeOpen,showResume]=useState(false);
+ function openResume(event:React.MouseEvent<HTMLAnchorElement>){
+  if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||!resume.current)return;
+  event.preventDefault();
+  const opener=event.currentTarget,top=scrollY;
+  resume.current.showModal();
+  showResume(true);
+  resume.current.addEventListener("close",()=>{
+   showResume(false);opener.focus({preventScroll:true});window.scrollTo({top,behavior:"instant"});
+  },{once:true});
+ }
+ const resumeLink={href:PROFILE.resume,target:"_blank",rel:"noreferrer",onClick:openResume,onPointerEnter:warmResume,onFocus:warmResume};
  const timer=useRef(0);
  useEffect(()=>()=>clearTimeout(timer.current),[]);
  function enquire(event:React.MouseEvent<HTMLButtonElement>){
@@ -99,9 +114,9 @@ export default function Press(){
    <div className={s.stage}>
     <div className={s.person} data-person="">
      <header>
-      <a className={s.logo} href="#home" aria-label="Parth Goyal home"><Image unoptimized src={mark} alt="PG" width={58} height={47}/></a>
-      <nav aria-label="Main" data-open={menu}>{nav.map(n=><a key={n} onClick={()=>toggle(false)} href={"#"+n.toLowerCase()}>{n}</a>)}</nav>
-      <a href={PROFILE.resume} target="_blank" rel="noreferrer" className={s.resume}>Resume <Download size={15}/></a>
+      <a className={s.logo} href="#home" aria-label="Parth Goyal home"><Image unoptimized src={mark} alt="" width={44} height={46}/></a>
+      <nav aria-label="Main" data-open={menu}>{nav.map(n=><a key={n} onClick={()=>toggle(false)} href={"#"+n.toLowerCase()}>{n}</a>)}<a {...resumeLink} className={s.menuResume}>Resume</a></nav>
+      <a {...resumeLink} className={s.resume}>Resume <Download size={15}/></a>
       <button data-start="" className={s.black} onClick={enquire}>Get in touch</button>
       <button aria-label="Toggle navigation" aria-expanded={menu} onClick={()=>toggle(!menu)}>{menu?<X/>:<Menu/>}</button>
      </header>
@@ -129,7 +144,7 @@ export default function Press(){
        <p>At PayMeIndia, I worked on the React interface and Django APIs. For Newora, I customized the Shopify theme, including the product gallery and mobile navigation.</p>
     <p>I also build my own software. With Kuru, I get to ask a different question: when should a desktop companion get out of your way?</p>
     <div className={s.stack} data-guard="">{PROFILE.education}</div>
-    <a href={PROFILE.resume} target="_blank" rel="noreferrer" className={s.black}>View resume <Download size={16}/></a>
+    <a {...resumeLink} className={s.black}>View resume <Download size={16}/></a>
    </div>
   </section>
   <section className={s.history} id="experience">
@@ -170,13 +185,14 @@ export default function Press(){
   </div>
   {/* A real flow footer remains reachable without completing the animation. */}
   <footer className={s.end} id="footer" role="contentinfo">
-   <div><Image unoptimized src={reverse} alt="PG" width={76} height={62}/>
+   <div><Image unoptimized src={reverse} alt="Parth Goyal" width={56} height={59}/>
     <p>Independent developer. Based in New Delhi.</p></div>
-   <nav aria-label="Footer">{SOCIAL_LINKS.slice(0,3).map(link=><a key={link.href} href={link.href} target="_blank" rel="noreferrer">{link.label==="Twitter"?"X / Twitter":link.label}</a>)}<a href={PROFILE.resume} target="_blank" rel="noreferrer">Resume</a>
+   <nav aria-label="Footer">{SOCIAL_LINKS.slice(0,3).map(link=><a key={link.href} href={link.href} target="_blank" rel="noreferrer">{link.label==="Twitter"?"X / Twitter":link.label}</a>)}<a {...resumeLink}>Resume</a>
    <a href={"mailto:"+PROFILE.email}>{PROFILE.email}</a></nav>
    <div><span>© {new Date().getFullYear()} Parth Goyal</span><a href="#home" aria-label="Back to top">Back to top <ArrowUp size={18}/></a></div>
   </footer>
   <Enquiry dialog={dialog}/>
+  <ResumeDialog dialog={resume} open={resumeOpen}/>
   <Companion/>
  </main>
 }

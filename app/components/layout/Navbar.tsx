@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { FileText, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { NAV_LINKS } from "@/app/lib/data";
+import Image from "next/image";
+import mark from "@/app/components/press/brand-ink.svg";
 import { PROFILE } from "@/app/lib/portfolio";
 import { useActiveSection } from "@/app/hooks/useActiveSection";
 
@@ -62,8 +64,7 @@ export function Navbar() {
           aria-label="ParthSpace home"
           onClick={close}
         >
-          PG
-          <span className="brand-stop">.</span>
+          <Image unoptimized src={mark} width={35} height={37} alt="" />
         </Link>
         <div className="desktop-links">
           {NAV_LINKS.map((link) => (

@@ -5,34 +5,22 @@ import { Cat, Footprints, Moon, MousePointer2, Pause, Play, Sparkles, EyeOff } f
 import { NEKO_ASSETS, NekoController, type NekoMode } from "@/app/lib/neko";
 import s from "./press.module.css";
 
-import groom0 from "./groom/0.webp";
-import groom1 from "./groom/1.webp";
-import groom2 from "./groom/2.webp";
-import groom3 from "./groom/3.webp";
-import groom4 from "./groom/4.webp";
-import groom5 from "./groom/5.webp";
-import groom6 from "./groom/6.webp";
-import groom7 from "./groom/7.webp";
-import groom8 from "./groom/8.webp";
-const groom=[groom0,groom1,groom2,groom3,groom4,groom5,groom6,groom7,groom8].map(image=>image.src);
-import paw0 from "./paw/0.webp";
-import paw1 from "./paw/1.webp";
-import paw2 from "./paw/2.webp";
-import paw3 from "./paw/3.webp";
-import paw4 from "./paw/4.webp";
-import paw5 from "./paw/5.webp";
-import paw6 from "./paw/6.webp";
-import paw7 from "./paw/7.webp";
-import paw8 from "./paw/8.webp";
-const paw=[paw0,paw1,paw2,paw3,paw4,paw5,paw6,paw7,paw8].map(image=>image.src);
+import sheet from "./neko-sheet.json";
+const groom=Array.from({length:9},(_,i)=>"groom/"+i+".webp");
+const paw=Array.from({length:9},(_,i)=>"paw/"+i+".webp");
+const slots=new Map(sheet.frames.map((frame,i)=>[frame,i]));
+const idleFrame=NEKO_ASSETS.clips.idle!.frames[0];
 
 const storage="press-v2:companion";
 type Point={x:number;y:number};
+type Grab={id:number;offset:Point;point:Point;released:boolean;moved:boolean};
 const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y);
 
 export default function Companion() {
   const sprite=useRef<HTMLCanvasElement>(null);
   const simulation=useRef<NekoController|null>(null);
+  const grab=useRef<Grab|null>(null);
+  const wake=useRef<()=>void>(()=>{});
   const [open,setOpen]=useState(false);
   const [mode,setMode]=useState<NekoMode>("roam");
   const [paused,setPaused]=useState(false);
@@ -57,16 +45,15 @@ export default function Companion() {
     const context=canvas.getContext("2d")!;
     const page=canvas.closest("main")!;
     const reduce=matchMedia("(prefers-reduced-motion: reduce)");
-    const cat=simulation.current??new NekoController({...NEKO_ASSETS,width:64,height:64});
+    const cat=simulation.current??new NekoController({...NEKO_ASSETS,width:64,height:64},.067);
     if(!simulation.current)cat.setPosition({x:innerWidth*.35,y:innerHeight-75});
     simulation.current=cat;
     cat.setPaused(paused);
     // Use the controller's directional clips but plan safe destinations, not floor stops.
     cat.setMode(mode==="sleep"?"sleep":"follow");
-    const frames=new Map<string,HTMLImageElement>();
-    const clips=Object.values({...NEKO_ASSETS.clips,...NEKO_ASSETS.directionalWalk});
-    const urls=new Set([...clips.flatMap(c=>c.frames),...groom,...paw]);
-    let alive=true,last="",previous=0,raf=0,cycle=0,stop=0,leg=0,changed=true;
+    let texture:HTMLImageElement|null=null,fallback:HTMLImageElement|null=null;
+    let alive=true,last="",previous=0,raf=0,timer=0,cycle=0,stop=0,changed=true;
+    let escaped=false,lastTransform="";
     let target:Point|null=null,pointer:Point|null=null,obstacles:DOMRect[]=[];
     let position=cat.tick(0,{width:innerWidth,height:innerHeight});
     const refresh=()=>{changed=true;request()};
@@ -78,15 +65,17 @@ export default function Companion() {
       }
     };
     const react=()=>{if(!paused&&!reduce.matches&&mode!=="sleep")cat.react()};
+    const bounded=(p:Point)=>({x:Math.min(Math.max(innerWidth-64,0),Math.max(0,p.x)),y:Math.min(Math.max(innerHeight-64,0),Math.max(0,p.y))});
     const clear=({x,y}:Point)=>x>=0&&y>=0&&x<=innerWidth-64&&y<=innerHeight-64&&
       !obstacles.some(r=>x+56>r.left&&x+8<r.right&&y+56>r.top&&y+8<r.bottom);
     // Sample straight paths as well as endpoints, so one blocked route cannot trap her.
     function plan(){
       if(mode==="follow"&&(!pointer||distance(position,pointer)<12))return null;
       let best:Point|null=null,score=-Infinity;
-      for(let i=0;i<24;i++){
-        const a=i*Math.PI/12;
-        for(let d=12;d<=Math.min(490,innerWidth);d+=12){
+      const phase=Math.random()*Math.PI*2;
+      for(let i=0;i<12;i++){
+        const a=i*Math.PI/6+phase;
+        for(let d=20;d<=Math.min(245,innerWidth);d+=20){
           const next={x:position.x+Math.cos(a)*d,y:position.y+Math.sin(a)*d};
           if(!clear(next))break;
           const value=mode==="follow"&&pointer?-distance(next,pointer):d*(.52+Math.random())+Math.abs(next.y-position.y)*.36;
@@ -95,60 +84,89 @@ export default function Companion() {
       }
       return best;
     }
-    function relocate(){
+    function findClearPosition(){
       let best:Point|null=null,score=Infinity;
       for(let y=innerHeight-64;y>=0;y-=16)for(let x=0;x<=innerWidth-64;x+=16){
         const d=distance(position,{x,y});
         if(d<score&&clear({x,y})){score=d;best={x,y}}
       }
-      if(best){cat.setPosition(best);Object.assign(position,best)}
-      target=null;
+      return best;
     }
     function request(){
-      if(alive&&!raf&&!document.hidden)raf=requestAnimationFrame(draw);
+      if(alive&&!raf&&!document.hidden){
+        window.clearTimeout(timer);
+        raf=requestAnimationFrame(draw);
+      }
     }
+    wake.current=request;
     function draw(now:number){
       raf=0;
       if(document.hidden||page.querySelector("dialog[open]"))return;
       const idle=paused||reduce.matches;
-      const dt=Math.min(70,now-previous);
-      if(dt<30&&!changed){request();return}
+      const dt=Math.min(90,now-previous);
       previous=now;
       if(changed){
         obstacles=Array.from(page.querySelectorAll("a,button,input,summary,h1,h2,h3,p,small,label,[data-guard],output,[data-art],figure,#footer img,#footer span"))
           .filter(el=>!el.closest("[inert],dialog"))
           .map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.bottom>0&&r.top<innerHeight);
         changed=false;
-        if(!clear(position))relocate();
+        if(!clear(position)&&!grab.current&&!idle&&!escaped){
+          target=findClearPosition();escaped=!!target;
+        }
         if(target&&!clear(target))target=null;
       }
-      if(!idle)cycle=(cycle+dt)%27700;
+      const held=grab.current;
+      if(held){
+        cat.setPaused(true);
+        const goal=bounded({x:held.point.x-held.offset.x,y:held.point.y-held.offset.y});
+        const factor=reduce.matches?1:1-Math.exp(-dt/27);
+        const next=held.released?goal:{x:position.x+(goal.x-position.x)*factor,y:position.y+(goal.y-position.y)*factor};
+        // Preserve the pointer's grab offset; after release finish from the rendered position.
+        if(!held.released)cat.setPosition(next);
+        position=cat.tick(0,{width:innerWidth,height:innerHeight},reduce.matches);
+        if(held.released){
+          grab.current=null;cat.setPaused(paused);
+          if(!held.moved&&!reduce.matches)cat.react();
+          target=idle?null:clear(position)?null:findClearPosition();escaped=!!target;
+          stop=now+520;
+        }
+      }
+      if(!idle&&!held)cycle=(cycle+dt)%27700;
       const nap=mode==="roam"&&cycle>22500&&cycle<26500;
       const extra=mode==="roam"?(cycle>8000&&cycle<9125?groom:cycle>16500&&cycle<17625?paw:null):null;
       if(nap!==sleeping){sleeping=nap;cat.setMode(nap?"sleep":"follow")}
-      if(!idle&&mode!=="sleep"&&!nap&&!extra){
-        if(target&&distance(position,target)<6){target=null;stop=now+400+Math.random()*550}
-        if(!target&&now>=stop){target=plan();leg++;if(!target)stop=now+400}
+      if(!held&&!idle&&mode!=="sleep"&&!nap&&!extra){
+        if(target&&distance(position,target)<6){target=null;escaped=false;stop=now+850+Math.random()*950}
+        if(!target&&now>=stop){target=plan();if(!target)stop=now+720}
       }
-      cat.setPointer(target&&!extra?{x:target.x+32,y:target.y+32}:null);
-      position=cat.tick(leg%4===3?dt*1.48:dt,{width:innerWidth,height:innerHeight},reduce.matches);
-      if(!clear(position))relocate();
+      cat.setPointer(!held&&target&&!extra?{x:target.x+32,y:target.y+32}:null);
+      if(!held)position=cat.tick(dt,{width:innerWidth,height:innerHeight},reduce.matches);
       const action=extra===groom?"groom":"stretch";
-      const activity=extra&&!idle?action:position.activity;
+      const activity=held&&!held.released?"held":extra&&!idle?action:position.activity;
       if(canvas.dataset.activity!==activity)canvas.dataset.activity=activity;
-      canvas.style.transform="translate3d("+Math.round(position.x)+"px,"+Math.round(position.y)+"px,0)";
-      const src=extra&&!idle?extra[Math.floor((cycle-(extra===groom?8000:16500))/125)]:position.frame;
-      const image=frames.get(src||"")||frames.get(NEKO_ASSETS.clips.idle!.frames[0]);
-      if(image&&image.src!==last){
-        context.imageSmoothingEnabled=false;context.clearRect(0,0,64,64);context.drawImage(image,0,0,64,64);last=image.src;
+      const visiblePosition=bounded(position);
+      const transform="translate3d("+Math.round(visiblePosition.x)+"px,"+Math.round(visiblePosition.y)+"px,0)";
+      if(transform!==lastTransform){canvas.style.transform=transform;lastTransform=transform}
+      canvas.style.pointerEvents=!held&&!clear(position)?"none":"";
+      const src=activity==="held"?idleFrame:extra&&!idle?extra[Math.floor((cycle-(extra===groom?8000:16500))/125)]:position.frame;
+      const chosen=texture?(src??idleFrame):fallback?"fallback":"";
+      if(chosen&&chosen!==last){
+        context.imageSmoothingEnabled=false;context.clearRect(0,0,64,64);
+        if(texture){
+          const i=slots.get(chosen)??slots.get(idleFrame)!;
+          context.drawImage(texture,(i%sheet.columns)*sheet.size,Math.floor(i/sheet.columns)*sheet.size,sheet.size,sheet.size,0,0,64,64);
+        }else if(fallback)context.drawImage(fallback,0,0,64,64);
+        last=chosen;
       }
-      if(!idle)request();
+      if(grab.current)request();
+      else if(!idle)timer=window.setTimeout(request,28);
     }
     let sleeping=false;
-    for(const src of urls){
-      const image=new Image();image.src=src;
-      image.decode().then(()=>{frames.set(src,image);request()}).catch(()=>{});
-    }
+    const image=new Image();image.src="/neko/press-sheet.webp";
+    void image.decode().then(()=>{texture=image;request()}).catch(()=>{
+      const idle=new Image();idle.src=idleFrame;
+      void idle.decode().then(()=>{fallback=idle;request()}).catch(()=>{});
+    });
     const observer=new MutationObserver(refresh);
     observer.observe(page,{subtree:true,childList:true,attributes:true,attributeFilter:["open","inert","aria-pressed","data-open"]});
     const resize=new ResizeObserver(refresh);resize.observe(page);
@@ -156,7 +174,8 @@ export default function Companion() {
     window.addEventListener("pointermove",move);document.addEventListener("visibilitychange",refresh);
     page.addEventListener("project",react);reduce.addEventListener("change",refresh);request();
     return ()=>{
-      alive=false;cancelAnimationFrame(raf);observer.disconnect();resize.disconnect();
+      alive=false;window.clearTimeout(timer);cancelAnimationFrame(raf);observer.disconnect();resize.disconnect();
+      grab.current=null;wake.current=()=>{};
       window.removeEventListener("scroll",refresh);window.removeEventListener("resize",refresh);
       window.removeEventListener("pointermove",move);document.removeEventListener("visibilitychange",refresh);
       page.removeEventListener("project",react);reduce.removeEventListener("change",refresh);
@@ -169,12 +188,20 @@ export default function Companion() {
     <canvas className={s.sprite} ref={sprite} width={64} height={64} hidden={hidden||!ready}
       role="button" tabIndex={0} title="Pet Neko" aria-label="Pet Neko"
       onKeyDown={e=>{if(e.key==="Enter"||e.key===" ") {e.preventDefault();simulation.current?.react()}}}
-      onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);simulation.current?.setPaused(true)}}
-      onPointerMove={e=>{
-        if(e.currentTarget.hasPointerCapture(e.pointerId))
-          simulation.current?.setPosition({x:e.clientX-32,y:e.clientY-32});
+      onPointerDown={e=>{
+        if(e.button!==0||grab.current)return;
+        const r=e.currentTarget.getBoundingClientRect();
+        grab.current={id:e.pointerId,offset:{x:e.clientX-r.left,y:e.clientY-r.top},point:{x:e.clientX,y:e.clientY},released:false,moved:false};
+        e.currentTarget.setPointerCapture(e.pointerId);wake.current();
       }}
-      onLostPointerCapture={()=>{simulation.current?.setPaused(paused);simulation.current?.react()}} />
+      onPointerMove={e=>{
+        const held=grab.current;
+        if(held?.id===e.pointerId&&!held.released){
+          held.moved||=distance(held.point,{x:e.clientX,y:e.clientY})>2;
+          held.point={x:e.clientX,y:e.clientY};wake.current();
+        }
+      }}
+      onLostPointerCapture={e=>{if(grab.current?.id===e.pointerId){grab.current.released=true;wake.current()}}} />
     <aside className={s.dock}>
       <button aria-label="Neko controls" title="Neko controls" aria-expanded={open} onClick={()=>setOpen(!open)}><Cat size={19}/></button>
       {!hidden && open && <div className={s.modes}>

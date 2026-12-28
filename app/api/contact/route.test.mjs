@@ -32,7 +32,7 @@ function load(relativePath) {
   return loaded.exports;
 }
 
-const { POST } = load("app/api/contact/route.ts");
+const { POST, GET: contactStatus } = load("app/api/contact/route.ts");
 const { GET: github } = load("app/api/github-stats/route.ts");
 const { GET: leetcode } = load("app/api/leetcode-stats/route.ts");
 const { SITE } = load("app/lib/data.ts");
@@ -151,6 +151,16 @@ test("contact reports missing configuration with a sanitized 503", async () => {
   const response = await POST(request());
   assert.equal(response.status, 503);
   assert.deepEqual(await response.json(), { error: CONTACT_COPY.errors.unavailable });
+  assert.equal(networkCalls, 0);
+});
+
+test("contact status advertises only availability and never sends a message", async () => {
+  const status = () => contactStatus(new Request("http://localhost/api/contact"));
+  assert.deepEqual(await (await status()).json(), { available: true });
+  delete process.env.RESEND_FROM_EMAIL;
+  const unavailable = await status();
+  assert.deepEqual(await unavailable.json(), { available: false });
+  assert.equal(unavailable.headers.get("cache-control"), "no-store");
   assert.equal(networkCalls, 0);
 });
 

@@ -38,7 +38,7 @@ async function run() {
   }
   const retired=await get("/design/press-v2",404);
   assert.match(retired.headers.get("x-robots-tag")||"",/noindex/);
-  await get("/apple-icon.png");await get("/icon.png");
+  await get("/apple-icon.png");await get("/icon.png");await get("/favicon.ico");
   const image=Buffer.from(await (await get("/opengraph-image.png")).arrayBuffer());
   assert.equal(image.readUInt32BE(16),1200);
   assert.equal(image.readUInt32BE(20),630);

@@ -140,8 +140,12 @@ export class NekoController {
   private roamingFloor = false;
   private roamCycle = 0;
   private automaticSleep = false;
+  private readonly activated: boolean;
+  private velocity = 0;
 
-  constructor(readonly assets: NekoAssets) {}
+  constructor(readonly assets: NekoAssets, private readonly gentleSpeed?: number) {
+    this.activated = canActivateNeko(assets);
+  }
 
   setPointer(point: NekoPoint | null): void {
     this.pointer =
@@ -166,6 +170,7 @@ export class NekoController {
 
   setPaused(paused: boolean): void {
     this.paused = paused;
+    if (paused) this.velocity = 0;
   }
 
   setPosition(point: NekoPoint): void {
@@ -178,7 +183,7 @@ export class NekoController {
 
   react(): void {
     if (
-      !canActivateNeko(this.assets) ||
+      !this.activated ||
       !validNekoClip(this.assets.clips.reaction) ||
       this.paused
     )
@@ -203,7 +208,7 @@ export class NekoController {
     bounds: NekoBounds,
     reducedMotion = false,
   ): NekoSnapshot {
-    const active = canActivateNeko(this.assets);
+    const active = this.activated;
     if (!active)
       return {
         ...this.position,
@@ -219,6 +224,7 @@ export class NekoController {
     const dt = Math.min(100, finite(deltaMs));
     if (!this.paused && !reducedMotion) {
       let next: NekoActivity = "idle";
+      let gaitTime=dt;
       if (this.mode === "roam" && validNekoClip(this.assets.clips.sleep)) {
         this.roamCycle += dt;
         if (this.roamCycle >= NEKO_NAP_AFTER_MS + NEKO_NAP_DURATION_MS) {
@@ -274,7 +280,13 @@ export class NekoController {
             dy = y - this.position.y;
           const distance = Math.hypot(dx, dy);
           if (distance > 4) {
-            const step = Math.min(distance, dt * 0.15);
+            const speed=this.gentleSpeed;
+            if(speed){
+              const goal=Math.min(speed,Math.max(.024,distance/650));
+              this.velocity+=(goal-this.velocity)*(1-Math.exp(-dt/165));
+            }
+            const step = Math.min(distance, dt * (speed ? this.velocity : 0.15));
+            if(speed)gaitTime=step/.11;
             this.position.x += (dx / distance) * step;
             this.position.y += (dy / distance) * step;
             this.direction =
@@ -285,10 +297,11 @@ export class NekoController {
           }
         }
       }
+      if(next!=="walk")this.velocity=0;
       if (next !== this.activity) {
         this.activity = next;
         this.elapsed = 0;
-      } else this.elapsed += dt;
+      } else this.elapsed += gaitTime;
     }
     const activity = reducedMotion ? "idle" : this.activity;
     const clip = reducedMotion ? this.assets.clips.idle : this.clip();

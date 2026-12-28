@@ -16,7 +16,8 @@ function paint(width:number,height:number,draw:(ctx:CanvasRenderingContext2D)=>v
 
 // Softboxes and black flags reflected in the clear layers and polished fasteners.
 function studio(){
- const env=paint(512,256,c=>{
+ const env=paint(256,128,c=>{
+  c.scale(.5,.5);
   c.fillStyle="#353336";c.fillRect(0,0,512,256);
   for(const [x,y,w,h] of [[10,35,110,82],[148,18,39,169],[350,33,125,103],[0,208,512,22]]){
    c.fillStyle="white";c.fillRect(x,y,w,h);
@@ -81,7 +82,7 @@ export function createRig(canvas:HTMLCanvasElement,part:Part,invalidate:()=>void
    const t=i/579,phase=t*178;
    return vec(1.26+10*t+.032*Math.sin(phase),.71+.69*(1-Math.exp(-28*t))+.14*Math.cos(phase),.135*Math.sin(phase));
   });
-  group.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(path),630,.084,10,false),ink));
+  group.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(path),480,.084,8,false),ink));
   box(group,steel,1.28,.883,.01,.31,.25,.24);
   // Layer edges and small brass PCB traces break up the wide acrylic front.
   for(const sign of [-1,1]){
@@ -95,10 +96,16 @@ export function createRig(canvas:HTMLCanvasElement,part:Part,invalidate:()=>void
   box(group,new T.MeshBasicMaterial({color:0xffbb60}),0,-.864,.075,.15,.01,.042);
  }
  // Fine plastic surface relief; deliberately absent on the small logo keys.
- const grain=paint(128,128,c=>{
-  for(let i=0;i<16384;i++){c.fillStyle="hsl(0 0% "+Math.random()*100+"%)";c.fillRect(i%128,i>>7,1,1)}
+ const grain=tools?null:paint(128,128,c=>{
+  // Upload the same grayscale noise as one image instead of thousands of draw calls.
+  const pixels=c.createImageData(128,128);
+  for(let i=0;i<pixels.data.length;i+=4){
+   const value=Math.random()*256;
+   pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=value;pixels.data[i+3]=255;
+  }
+  c.putImageData(pixels,0,0);
  });
- grain.colorSpace=T.NoColorSpace;
+ if(grain)grain.colorSpace=T.NoColorSpace;
  const tops=[0x262424,0xff5107,0xede9df].map(color=>new T.MeshStandardMaterial({color,roughness:.56,bumpMap:tools?null:grain,bumpScale:.0018}));
  const parts=Array.from({length:hero?3:tools?keys.length:1},(_,i)=>{
   const base=new T.Group(),slider=new T.Group();
@@ -157,11 +164,11 @@ export function createRig(canvas:HTMLCanvasElement,part:Part,invalidate:()=>void
   face.position.z=.24;cap.add(face);
   return {base,slider,cap,face,label};
  });
- const ray=new T.Raycaster();
+ const ray=new T.Raycaster(),pointer=new T.Vector2(),target=new T.Vector3(),caps=parts.map(p=>p.cap);
  function hit(e:PointerEvent){
   const r=canvas.getBoundingClientRect();
-  ray.setFromCamera(new T.Vector2((e.clientX-r.left)*2/r.width-1,1-(e.clientY-r.top)*2/r.height),camera);
-  const picked=ray.intersectObjects(parts.map(p=>p.cap),false)[0]?.object;
+  ray.setFromCamera(pointer.set((e.clientX-r.left)*2/r.width-1,1-(e.clientY-r.top)*2/r.height),camera);
+  const picked=ray.intersectObjects(caps,false)[0]?.object;
   return parts.findIndex(p=>p.cap===picked);
  }
  const lit=new T.MeshStandardMaterial({color:0xff6a21,roughness:.42});
@@ -201,11 +208,10 @@ export function createRig(canvas:HTMLCanvasElement,part:Part,invalidate:()=>void
   // Move the lens to the orange key, then through its printed dot into the product ground.
   const size=hero?Math.max(4.75/(narrow?.92:.542)/ratio,narrow?6.4:4.1):tools?Math.max(8.2/ratio,5.65)+1.85*(1-seat):Math.max(4.14/ratio,4.32);
   const distance=size/(2*Math.tan(14*Math.PI/180));
-  const target=parts[hero?2:0].cap.getWorldPosition(new T.Vector3());
+  if(hero)parts[2].cap.getWorldPosition(target);
   const push=1-.28*ease(progress,.15,.49);
   camera.position.set(target.x*focus,target.y*focus,distance*(hero?push:1)*(1-zoom)+(target.z+.56)*zoom);
   camera.setViewOffset(w,h,hero&& !narrow?-w*.202*(1-focus):0,hero&&narrow?-h*.012:0,w,h);
-  camera.updateProjectionMatrix();
   renderer.render(scene,camera);
  }
  function dispose(){
@@ -216,7 +222,7 @@ export function createRig(canvas:HTMLCanvasElement,part:Part,invalidate:()=>void
    }
   });
   for(const p of parts)p.label.dispose();
-  for(const asset of [grain,env,floor,lit,related,pointed,...tops])asset.dispose();
+  for(const asset of [grain,env,floor,lit,related,pointed,...tops])asset?.dispose();
   renderer.dispose();
  }
  return {hit,draw,dispose};

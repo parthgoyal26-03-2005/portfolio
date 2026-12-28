@@ -30,7 +30,11 @@ function Board(){
   {["To do","In progress","Done"].map((v,i)=><div key={v}><strong>{v}</strong>
    <span><i/>{["Write copy","API routes","Wireframes"][i]}</span>
    <span><i/>{["Mobile QA","Navigation","Typography"][i]}</span></div>)}
-  <button type="button" aria-label="Move task between columns" onPointerDown={e=>{drag.current=e.clientX;e.currentTarget.setPointerCapture(e.pointerId)}}
+  <button type="button" aria-label="Move task between columns" onPointerDown={e=>{
+   // Native focus scrolling can move the pinned gallery as the card changes columns.
+   e.preventDefault();e.currentTarget.focus({preventScroll:true});
+   drag.current=e.clientX;e.currentTarget.setPointerCapture(e.pointerId);
+  }}
    onPointerCancel={()=>{drag.current=null}}
    onPointerUp={e=>{
     const delta=e.clientX-(drag.current??e.clientX);drag.current=null;

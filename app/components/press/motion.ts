@@ -16,9 +16,10 @@ export function useMotion(ref:RefObject<HTMLElement|null>){
   const rigs=tracks.map(el=>({
     el,part:el.dataset.track as Part,canvas:el.querySelector("canvas")!,
     model:null as ReturnType<typeof createRig>|null,dirty:true,failed:false,
-    time:-1,p:-1,hover:-1,press:-1,started:-1000,tilt:0,goal:0
+    time:-1,p:-1,hover:-1,press:-1,started:-1000,tilt:0,goal:0,near:false,building:false
   }));
   let selected=0,dead=false,frame=0,last=-1,category="";
+  let previousStill:boolean|undefined,previousFlow:boolean|undefined;
   const cleanups:(()=>void)[]=[];
   const hero=root.querySelector<HTMLElement>("[data-person]")!;
   const gallery=root.querySelector<HTMLElement>("[data-gallery]")!;
@@ -81,10 +82,12 @@ export function useMotion(ref:RefObject<HTMLElement|null>){
     const {el,canvas,part}=r,rect=el.getBoundingClientRect();
     const heroTrack=part==="pad";
     const p=still?1:heroTrack&&handheldFlow?0:part==="enter"?ease(innerHeight-rect.top,rect.height*.23,Math.min(rect.height,innerHeight)*.94):clamp(-rect.top/Math.max(1,rect.height-el.firstElementChild!.clientHeight));
-    if(heroTrack&&(p!==r.p||!el.dataset.show||r.dirty)){
+    if(heroTrack&&(p!==r.p||!el.dataset.show||still!==previousStill||handheldFlow!==previousFlow)){
      const project=p>=.72;
      if(!still&&!handheldFlow&&project&&r.p<.72)sound();
-     hero.inert=!still&&!handheldFlow&&project;gallery.inert=!still&&!handheldFlow&&!project;
+     const hideHero=!still&&!handheldFlow&&project,hideGallery=!still&&!handheldFlow&&!project;
+     if(hero.inert!==hideHero)hero.inert=hideHero;
+     if(gallery.inert!==hideGallery)gallery.inert=hideGallery;
      el.style.setProperty("--leave",String(still?0:ease(p,.215,.305)));
      el.style.setProperty("--orange",String(still?0:ease(p,.672,.72)));
      el.style.setProperty("--arrive",String(still||handheldFlow?1:ease(p,.69,.86)));
@@ -109,6 +112,7 @@ export function useMotion(ref:RefObject<HTMLElement|null>){
     r.dirty=active||time<1||intro<1;
     if(r.dirty)request();
    }
+   previousStill=still;previousFlow=handheldFlow;
   }
   fallback();
   // A refresh during smooth anchor navigation must not save the outgoing section.
@@ -145,25 +149,40 @@ export function useMotion(ref:RefObject<HTMLElement|null>){
   on(window,"pageshow",fallback);
   const resize=new ResizeObserver(fallback);
   rigs.forEach(r=>resize.observe(r.el));
-  let engaged=false;
+  let engaged=false,idle=0;
+  function build(r:typeof rigs[number]){
+   if(!r.near||r.model||r.building||r.failed||root.dataset.still==="true"||document.hidden)return;
+   r.building=true;
+   void import("./mechanism").then(({createRig})=>{
+    if(dead||!r.near||root.dataset.still==="true")return;
+    r.model=createRig(r.canvas,r.part,()=>{r.dirty=true;request()});r.dirty=true;request();
+   }).catch(()=>{r.failed=true;request()}).finally(()=>{r.building=false});
+  }
+  function schedule(){
+   if(engaged){rigs.forEach(build);return}
+   if(handheld.matches||document.readyState!=="complete")return;
+   // Keep the real hero image on the critical path; initialize its rig in a browser idle slot.
+   if(typeof window.requestIdleCallback!=="function"){rigs.forEach(build);return}
+   if(!idle)idle=window.requestIdleCallback(()=>{
+    idle=0;rigs.forEach(build);
+   },{timeout:2200});
+  }
   const observer=new IntersectionObserver(entries=>{
     for(const entry of entries){
      const r=rigs.find(x=>x.el===entry.target)!;
-     if(!entry.isIntersecting||r.model||r.failed||root.dataset.still==="true"||(handheld.matches&&!engaged))continue;
-     void import("./mechanism").then(({createRig})=>{
-       if(dead||r.model)return;
-       r.model=createRig(r.canvas,r.part,()=>{r.dirty=true;request()});r.dirty=true;request();
-     }).catch(()=>{r.failed=true;request()});
+     r.near=entry.isIntersecting;
     }
-  },{rootMargin:"360px"});
+    schedule();
+  },{rootMargin:"125px"});
   rigs.forEach(r=>observer.observe(r.el));
   on(window,"scroll",request);on(window,"resize",fallback);
-  on(document,"visibilitychange",request);
+  on(document,"visibilitychange",()=>{request();schedule()});
+  on(window,"load",schedule);
   const adjust=()=>{fallback();for(const r of rigs){observer.unobserve(r.el);observer.observe(r.el)}};
-  const engage=()=>{if(!engaged){engaged=true;if(handheld.matches)adjust()}};
+  const engage=()=>{if(!engaged){engaged=true;schedule()}};
   // Paint the static keypad first on phones; activate 3D on the first interaction.
   for(const event of ["touchstart","pointerdown","keydown","wheel"])on(window,event,engage);
   on(reduce,"change",adjust);on(compact,"change",adjust);on(handheld,"change",adjust);
-  return ()=>{dead=true;cancelAnimationFrame(frame);observer.disconnect();resize.disconnect();cleanups.forEach(f=>f());rigs.forEach(r=>r.model?.dispose())};
+  return ()=>{dead=true;cancelAnimationFrame(frame);if(idle)window.cancelIdleCallback(idle);observer.disconnect();resize.disconnect();cleanups.forEach(f=>f());rigs.forEach(r=>r.model?.dispose())};
  },[ref]);
 }
