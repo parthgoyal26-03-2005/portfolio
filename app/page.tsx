@@ -1,54 +1,30 @@
-import { Footer } from "@/app/components/layout/Footer";
-import { Navbar } from "@/app/components/layout/Navbar";
-import { HeroSection } from "@/app/components/sections/HeroSection";
-import {
-  WorkShowcase,
-  JourneySection,
-  CapabilitiesSection,
-} from "@/app/components/sections/PortfolioSections";
-import { ContactSection } from "@/app/components/sections/ContactSection";
+import type { Metadata } from "next";
+import Press from "@/app/components/press/Press";
 import { PROFILE } from "@/app/lib/portfolio";
 import { SOCIAL_LINKS } from "@/app/lib/data";
-import { NekoCompanion } from "@/app/components/neko/NekoDemo";
-import { CinematicSequence } from "@/app/components/cinematic/CinematicSequence";
-import { SectionChoreography } from "@/app/components/cinematic/SectionChoreography";
+
+const title = "Parth Goyal | Freelance Full-Stack Developer in New Delhi";
+const description = "Parth Goyal builds custom React and Next.js web apps, Shopify storefronts, APIs and real-time products. Explore selected projects and freelance services.";
+const url = "https://www.parthspace.in/";
+
+export const metadata: Metadata = {
+  title: { absolute: title },
+  description,
+  alternates: { canonical: url },
+  openGraph: { title, description, url, type: "website", siteName: "ParthSpace" },
+  twitter: { card: "summary_large_image", title, description, images: ["/opengraph-image.png"] },
+};
 
 export default function Home() {
   const person = {
-    "@context": "https://schema.org",
-    "@type": "Person",
-    name: PROFILE.name,
-    url: "https://www.parthspace.in",
-    jobTitle: "Full-Stack Software Engineer",
-    sameAs: SOCIAL_LINKS.filter((link) => link.href.startsWith("https://")).map(
-      (link) => link.href,
-    ),
+    "@context": "https://schema.org", "@type": "Person", name: PROFILE.name, url,
+    jobTitle: "Freelance full-stack developer",
+    homeLocation: { "@type": "City", name: "New Delhi" },
+    sameAs: SOCIAL_LINKS.filter((link) => link.href.startsWith("https:")).map((link) => link.href),
+    knowsAbout: ["React", "Next.js", "Shopify", "WebSockets", "Backend development", "AI integration"],
   };
-  return (
-    <>
-      <a className="skip-link" href="#main">
-        Skip to content
-      </a>
-      <Navbar />
-      <main id="main">
-        <CinematicSequence>
-          <HeroSection />
-        </CinematicSequence>
-        <WorkShowcase />
-        <SectionChoreography>
-        <CapabilitiesSection />
-        <JourneySection />
-        <ContactSection />
-        </SectionChoreography>
-      </main>
-      <Footer />
-      <NekoCompanion />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(person).replace(/</g, "\\u003c"),
-        }}
-      />
-    </>
-  );
+  return <>
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(person).replace(/</g, "\\u003c") }} />
+    <Press />
+  </>;
 }

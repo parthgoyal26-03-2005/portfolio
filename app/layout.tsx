@@ -32,7 +32,7 @@ export const metadata: Metadata = {
   },
   description: PROFILE.description,
   alternates: { canonical: "/" },
-  icons: { icon: "/parthlogo.png", apple: "/parthlogo.png" },
+  verification: { google: process.env.GOOGLE_SITE_VERIFICATION },
   openGraph: {
     title: "Parth Goyal | Software Engineer & Product Builder",
     description: PROFILE.description,
@@ -41,7 +41,7 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
-        url: "/opengraph-image",
+        url: "/opengraph-image.png",
         width: 1200,
         height: 630,
         alt: "Parth Goyal - Software Engineer & Product Builder",
@@ -52,7 +52,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Parth Goyal | Software Engineer & Product Builder",
     description: PROFILE.description,
-    images: ["/opengraph-image"],
+    images: ["/opengraph-image.png"],
   },
 };
 

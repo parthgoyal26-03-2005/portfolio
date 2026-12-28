@@ -51,7 +51,7 @@ export const SELECTED_WORK: readonly Work[] = [
     image: "/work/kuru-current.webp",
     imageAlt:
       "Current Kuru website showing its Raiko desktop companion",
-    live: "https://kuru-website.vercel.app",
+    live: "https://getkuru.site/",
     label: "Flagship product / Release in preparation",
     problem:
       "Bring expressive, character-based interaction to the Windows desktop without interrupting the work happening around it.",
@@ -169,6 +169,32 @@ export const ADDITIONAL_WORK = [
     title: "Melody",
     detail: "Audio player interface / React",
     href: "https://github.com/parthgoyal26-03-2005/melody-song-app-",
+  },
+];
+
+export const ALL_WORK: readonly Work[] = [
+  ...SELECTED_WORK,
+  {
+    id: "planora", title: "Planora", category: "Full-stack / Productivity",
+    summary: "A Kanban task board with columns, drag-and-drop organization and persistent data.",
+    role: "Full-stack development", technologies: ["React", "Node.js", "Express", "MongoDB"],
+    image: "/work/covers/planora.webp", repository: ADDITIONAL_WORK[0].href,
+    live: "https://planora-one.vercel.app/", label: "Task management",
+    problem: "Make the status of work visible without managing a separate checklist.",
+    approach: "A React board groups tasks by status, with an Express API and MongoDB for persistence.",
+    features: ["Status columns", "Drag-and-drop tasks", "REST API"],
+    outcome: "A task board with a live app and public source.",
+  },
+  {
+    id: "melody", title: "Melody", category: "Frontend / Audio interface",
+    summary: "A React music player interface for browsing playlists and controlling playback.",
+    role: "Frontend development", technologies: ["React", "JavaScript", "Tailwind CSS"],
+    image: "/work/covers/melody.webp", repository: ADDITIONAL_WORK[1].href,
+    live: "https://melody-song-app.vercel.app/", label: "Player interface",
+    problem: "Keep playback controls within reach while browsing the library.",
+    approach: "The player sits below the library with playback state, seeking and volume controls.",
+    features: ["Playlist browsing", "Playback controls", "Progress and volume"],
+    outcome: "A responsive player interface. The portfolio interaction is a silent preview.",
   },
 ];
 

@@ -3,13 +3,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Github } from "lucide-react";
-import { SELECTED_WORK } from "@/app/lib/portfolio";
+import { ALL_WORK } from "@/app/lib/portfolio";
 import { Navbar } from "@/app/components/layout/Navbar";
 import { Footer } from "@/app/components/layout/Footer";
 import { NekoDemo } from "@/app/components/neko/NekoDemo";
 
 export function generateStaticParams() {
-  return SELECTED_WORK.map((work) => ({ slug: work.id }));
+  return ALL_WORK.map((work) => ({ slug: work.id }));
 }
 
 export async function generateMetadata({
@@ -18,11 +18,11 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const work = SELECTED_WORK.find((work) => work.id === slug);
+  const work = ALL_WORK.find((work) => work.id === slug);
   if (!work) return {};
   const shareImage = work.image
     ? work.id === "newora-jewels" ? work.image : `/work/covers/${work.id}-og.png`
-    : "/opengraph-image";
+    : "/opengraph-image.png";
   return {
     title: work.title,
     description: work.summary,
@@ -48,7 +48,7 @@ export default async function CaseStudy({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const work = SELECTED_WORK.find((work) => work.id === slug);
+  const work = ALL_WORK.find((work) => work.id === slug);
   if (!work) notFound();
   return (
     <>
@@ -102,7 +102,6 @@ export default async function CaseStudy({
               className="button button-primary"
             >
               Visit {work.title}
-              
             </a>
           )}
           {work.repository && (
@@ -114,7 +113,6 @@ export default async function CaseStudy({
             >
               <Github size={17} />
               View source
-              
             </a>
           )}
         </div>
@@ -164,7 +162,6 @@ export default async function CaseStudy({
         {work.note && <p className="case-note">{work.note}</p>}
         <Link href="/#contact" className="text-link" style={{ marginTop: 35 }}>
           Talk about a project
-          
         </Link>
       </main>
       <Footer />

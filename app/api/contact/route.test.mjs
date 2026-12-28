@@ -62,12 +62,14 @@ test("toolkit studies include the resume skills and use local brand marks withou
   assert.deepEqual(RESUME_TOOLKIT.filter(item => item.concept).map(item => item.id).sort(), ["agile", "embeddings", "llms", "rag", "rest"]);
   assert.ok(!RESUME_TOOLKIT.some(item => ["docker", "aws", "kubernetes"].includes(item.id)));
 });
-const originalEnv = { key: process.env.RESEND_API_KEY, sender: process.env.RESEND_FROM_EMAIL };
+const originalEnv = { RESEND_API_KEY: process.env.RESEND_API_KEY, RESEND_FROM_EMAIL: process.env.RESEND_FROM_EMAIL, PRESS_ENABLE_DELIVERY: process.env.PRESS_ENABLE_DELIVERY, PORTFOLIO_TEST_INBOX: process.env.PORTFOLIO_TEST_INBOX };
 let networkCalls;
 
 beforeEach((t) => {
   process.env.RESEND_API_KEY = "re_mock_not_a_real_key";
-  delete process.env.RESEND_FROM_EMAIL;
+  process.env.RESEND_FROM_EMAIL = "Portfolio <hello@example.com>";
+  process.env.PRESS_ENABLE_DELIVERY = "yes";
+  delete process.env.PORTFOLIO_TEST_INBOX;
   networkCalls = 0;
   t.mock.method(globalThis, "fetch", async () => {
     networkCalls++;
@@ -75,7 +77,7 @@ beforeEach((t) => {
   });
 });
 afterEach(() => {
-  for (const [name, value] of [["RESEND_API_KEY", originalEnv.key], ["RESEND_FROM_EMAIL", originalEnv.sender]]) {
+  for (const [name, value] of Object.entries(originalEnv)) {
     if (value === undefined) delete process.env[name];
     else process.env[name] = value;
   }
@@ -86,7 +88,7 @@ const key = "a8ef3710-960a-4e7a-9e16-6408fa67b1cd";
 function request(body = valid, headers = {}) {
   return new Request("http://localhost/api/contact", {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...headers },
+    headers: { "Content-Type": "application/json", Origin: "http://localhost", ...headers },
     body: JSON.stringify(body),
   });
 }
@@ -96,7 +98,7 @@ function json(value, status = 200) {
 
 test("contact rejects malformed JSON and wrong content type without sending", async () => {
   const malformed = await POST(new Request("http://localhost/api/contact", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: "{",
+    method: "POST", headers: { "Content-Type": "application/json", Origin: "http://localhost" }, body: "{",
   }));
   assert.equal(malformed.status, 400);
   assert.deepEqual(await malformed.json(), { error: CONTACT_COPY.errors.malformed });
@@ -129,7 +131,7 @@ test("contact enforces all field length limits before trimming", async () => {
 
 test("contact bounds actual streamed bytes without trusting content-length", async () => {
   const response = await POST(new Request("http://localhost/api/contact", {
-    method: "POST", headers: { "Content-Type": "application/json", "Content-Length": "1" },
+    method: "POST", headers: { "Content-Type": "application/json", "Content-Length": "1", Origin: "http://localhost" },
     body: "x".repeat(32_769),
   }));
   assert.equal(response.status, 413);
@@ -138,7 +140,7 @@ test("contact bounds actual streamed bytes without trusting content-length", asy
 
 test("contact rejects invalid UTF-8", async () => {
   const response = await POST(new Request("http://localhost/api/contact", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: new Uint8Array([0xff]),
+    method: "POST", headers: { "Content-Type": "application/json", Origin: "http://localhost" }, body: new Uint8Array([0xff]),
   }));
   assert.equal(response.status, 400);
   assert.equal(networkCalls, 0);
@@ -165,7 +167,7 @@ test("contact uses the real Resend SDK with mocked transport, safe HTML, reply-t
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { success: true });
   assert.equal(response.headers.get("cache-control"), "no-store");
-  assert.equal(email.from, "Portfolio Contact <onboarding@resend.dev>");
+  assert.equal(email.from, "Portfolio <hello@example.com>");
   assert.deepEqual(email.to, [SITE.email]);
   assert.equal(email.reply_to, valid.email);
   assert.equal(email.subject, "Portfolio inquiry from A & <B>");
@@ -188,6 +190,28 @@ test("contact honors a configured sender and accepts maximum-length name and mes
 
 test("contact rejects malformed idempotency keys without sending", async () => {
   assert.equal((await POST(request(valid, { "Idempotency-Key": "bad-key" }))).status, 400);
+  assert.equal(networkCalls, 0);
+});
+
+test("project enquiries reject other origins, spam and missing request keys", async () => {
+  const project = { ...valid, category: "Website development", description: "Build a responsive website." };
+  assert.equal((await POST(request(project, { Origin: "https://example.com" }))).status, 403);
+  assert.equal((await POST(request(project))).status, 400);
+  assert.equal((await POST(request({ ...project, company: "bot" }, { "Idempotency-Key": key }))).status, 400);
+  assert.equal(networkCalls, 0);
+});
+
+test("local enquiry inbox returns explicit local receipts and rate limits without sending", async () => {
+  process.env.PORTFOLIO_TEST_INBOX = "1";
+  delete process.env.PRESS_ENABLE_DELIVERY;
+  const project = { ...valid, category: "Other", description: "A sample project." };
+  for(let i=0;i<8;i++) {
+    const response = await POST(request(project, { "Idempotency-Key": key }));
+    assert.deepEqual(await response.json(), { detail: "local" });
+  }
+  const limited = await POST(request(project, { "Idempotency-Key": key }));
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get("retry-after"), "60");
   assert.equal(networkCalls, 0);
 });
 

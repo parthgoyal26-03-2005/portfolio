@@ -2,11 +2,14 @@ import { NextResponse } from "next/server";
 import { Resend, type CreateEmailRequestOptions } from "resend";
 import { SITE } from "@/app/lib/data";
 import { CONTACT_COPY, CONTACT_LIMITS } from "@/app/lib/contact-copy";
+import { validate } from "@/app/components/press/inquiry";
 
 const MAX_BODY_BYTES = 32_768;
 const SEND_TIMEOUT_MS = 10_000;
 const EMAIL_PATTERN = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
 const UUID_PATTERN = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+const attempts = new Map<string, { expires: number; count: number }>();
+const localInbox = new Map<string, { expires: number; text: string }>();
 
 function errorResponse(error: string, status: number) {
   return NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
@@ -51,6 +54,16 @@ function hasControlCharacters(value: string, multiline = false) {
 
 export async function POST(request: Request) {
   const errors = CONTACT_COPY.errors;
+  const hosted = process.env.VERCEL === "1";
+  const url = new URL(request.url);
+  const origin = request.headers.get("origin");
+  const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  const local = !hosted && loopback && process.env.PORTFOLIO_TEST_INBOX === "1";
+  // Hosted delivery only accepts requests from the portfolio, never previews.
+  const expected = hosted ? "https://www.parthspace.in" : url.origin;
+  if (origin !== expected && (hosted || origin !== `http://${request.headers.get("host")}` || !loopback)) {
+    return errorResponse(errors.invalid, 403);
+  }
   if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
     return errorResponse(errors.contentType, 415);
   }
@@ -67,6 +80,14 @@ export async function POST(request: Request) {
     return errorResponse(errors.invalid, 400);
   }
   const fields = body as Record<string, unknown>;
+  if ("category" in fields) {
+    const project = validate(fields);
+    if (!project || fields.company) return errorResponse(errors.invalid, 400);
+    fields.message = [
+      `Category: ${project.category}`, `Budget: ${project.budget || "Open"}`,
+      `Timeline: ${project.timeline || "Open"}`, "", project.description,
+    ].join("\n");
+  }
   if (typeof fields.name !== "string" || typeof fields.email !== "string" || typeof fields.message !== "string") {
     return errorResponse(errors.invalid, 400);
   }
@@ -84,8 +105,38 @@ export async function POST(request: Request) {
   }
 
   const requestKey = request.headers.get("idempotency-key");
-  if (requestKey && !UUID_PATTERN.test(requestKey)) return errorResponse(errors.invalid, 400);
-  if (!process.env.RESEND_API_KEY?.trim()) return errorResponse(errors.unavailable, 503);
+  if ((requestKey && !UUID_PATTERN.test(requestKey)) || (("category" in fields || hosted || local) && !requestKey)) {
+    return errorResponse(errors.invalid, 400);
+  }
+  const from = process.env.RESEND_FROM_EMAIL?.trim();
+  if (!local && (!from || !process.env.RESEND_API_KEY?.trim() ||
+    process.env.PRESS_ENABLE_DELIVERY !== "yes" || (hosted && process.env.VERCEL_ENV !== "production"))) {
+    return errorResponse(errors.unavailable, 503);
+  }
+
+  // A burst limiter per process; enable the shared Vercel WAF rule before live delivery.
+  if (hosted || local) {
+    const now = Date.now();
+    for (const [id, bucket] of attempts) if (bucket.expires <= now) attempts.delete(id);
+    const client = hosted ? request.headers.get("x-vercel-forwarded-for") || "unknown" : "local";
+    const bucket = attempts.get(client) ?? { expires: now + 60_000, count: 0 };
+    if (bucket.count >= 8 || attempts.size >= 1000 && !attempts.has(client)) {
+      return NextResponse.json({ error: "Please wait a minute before retrying." }, {
+        status: 429, headers: { "Cache-Control": "no-store", "Retry-After": "60" },
+      });
+    }
+    bucket.count++;
+    attempts.set(client, bucket);
+    if (local) {
+      // Capture sample submissions only, in memory, with no external delivery.
+      for (const [id, item] of localInbox) if (item.expires <= now) localInbox.delete(id);
+      if (!localInbox.has(requestKey!)) {
+        if (localInbox.size >= 50) return errorResponse(errors.unavailable, 503);
+        localInbox.set(requestKey!, { expires: now + 300_000, text: [SITE.email, name, email, message].join("\n") });
+      }
+      return NextResponse.json({ detail: "local" }, { headers: { "Cache-Control": "no-store" } });
+    }
+  }
 
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -104,7 +155,7 @@ export async function POST(request: Request) {
     });
     const { data, error } = await Promise.race([
       resend.emails.send({
-        from: process.env.RESEND_FROM_EMAIL?.trim() || "Portfolio Contact <onboarding@resend.dev>",
+        from: from!,
         to: [SITE.email],
         replyTo: email,
         subject: `Portfolio inquiry from ${name}`,

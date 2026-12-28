@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  async headers() {
+    return [{ source: "/design/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];
+  },
+  async redirects() {
+    return [{ source: "/opengraph-image", destination: "/opengraph-image.png", permanent: true }];
+  },
   turbopack: {
     root: __dirname,
   },
