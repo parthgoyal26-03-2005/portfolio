@@ -5,6 +5,7 @@
 - Vercel project: `portfolio`. Domain: [www.parthspace.in](https://www.parthspace.in/). Match the active production deployment's Git SHA with `git ls-remote origin refs/heads/main`.
 - Pre-PRESS rollback: Git `05d89915af5b315dd69643bbd2379125271252d1`, Vercel `dpl_E5Uw8QCLNMxqboyqW5LLAUXZcPLA`.
 - Pre-branding-polish rollback: Git `9f6947b3813ee48ec6d551daf4054c49ff337333`, Vercel `dpl_CmrhattQBoDxMJoEczuDSFM1RR45`.
+- Pre-startup-release rollback: Git `6f63ce300ad228ff223e92a0571c0839ff7f12bc`, Vercel `dpl_7ekZVscfwLiwbLmaqoCX8WgupX1U`.
 - Local evidence and archived designs: workspace-level `Portfolio_Design_Review`. Do not copy into `public` or deploy old review routes.
 
 ## Source map
@@ -13,10 +14,11 @@
 | --- | --- |
 | Homepage, metadata, structured data | `app/page.tsx`, `app/layout.tsx` |
 | Projects, professional copy, social links | `app/lib/portfolio.ts`, `app/lib/data.ts`, `app/work/[slug]/page.tsx` |
-| Motion and mechanical keyboard | `app/components/press/motion.ts`, `mechanism.ts`, `keys.ts` |
+| Motion and mechanical keyboard | `app/components/press/Startup.tsx`, `motion.ts`, `mechanism.ts`, `keys.ts` |
 | Project demos | `app/components/press/Showcase.tsx`, `Artwork.tsx`, `public/work/demos` |
 | Neko | `app/components/press/Companion.tsx`, `app/lib/neko.ts`, `public/neko` |
-| Resume | `app/components/press/Resume.tsx`, `resume-scene.ts`, `public/branding/resume-cover.webp` |
+| Resume | `public/resume.pdf`, `app/components/press/Resume.tsx`, `resume-scene.ts`, `public/branding/resume-628f79b7.webp` |
+| Public coding activity | `app/api/github-stats/route.ts`, `app/api/leetcode-stats/route.ts`, `app/lib/activity.ts`, `app/components/sections/LiveStats.tsx` |
 | PG artwork | `app/components/press/brand-ink.svg`, `brand-ivory.svg`, `public/branding`; rebuild derivatives using `scripts/prepare-press-assets.cjs` |
 | Enquiry | `app/components/press/Enquiry.tsx`, `inquiry.ts`, `app/api/contact/route.ts` |
 | SEO and icons | `app/robots.ts`, `app/sitemap.ts`, `app/opengraph-image.png`, `app/icon.png`, `app/apple-icon.png` |
@@ -35,6 +37,14 @@
 3. In the `portfolio` Vercel project's **Production** environment, set `RESEND_FROM_EMAIL=ParthSpace <hello@mail.parthspace.in>`. An API key already exists; confirm it belongs to the verified domain's Resend account. If replacement is necessary, create a **Sending access** API key scoped to the portfolio domain and set `RESEND_API_KEY` as a sensitive environment variable. Do not paste keys into chat or client-side variables. The fixed recipient is `SITE.email`; the submitter is Reply-To.
 4. The portfolio's active [Vercel Firewall rule](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting) `Portfolio enquiry rate limit` already covers POST `/api/contact` on the canonical host: 8 requests per IP per 60-second fixed window, then HTTP 429. It uses the included Hobby rule and is shared across instances within each Vercel region, not a global counter. The existing process limiter is a second layer.
 5. With the verified sender and key in place, set `PRESS_ENABLE_DELIVERY=yes` for Production and redeploy once to load the environment. Until then the modal offers direct and copy-email without inviting a submission it cannot deliver. Obtain approval before sending a real test. Check Resend's Delivered event and the recipient inbox; an accepted API request alone is not delivery confirmation.
+
+## Resume and public activity
+
+- Publish the PDF at the stable canonical path `/resume.pdf`. Render page one of that exact PDF for the 3D texture, give the texture a new hash-based filename, update the view/download check and digest test, and verify SHA-256 from the live HTTP response. The legacy cover path redirects to the current texture. The old Google Drive URL is externally hosted and cannot be redirected by this repo.
+- The new file has SHA-256 `628f79b754e783263acee684444f5fc5953d534ffb9e6962a16a807d0364a2f3`. Its PayMe India entry still says AstroSutra; the experience card uses the user's explicitly confirmed display name Viranchi AI.
+- The activity panel compares last-year and selected calendar-year views using the actual dates from GitHub's signed-out public calendar, including any restricted contribution counts the profile owner has elected to show publicly. The markup is not a stable API: if it becomes incomplete or disagrees with the headline total, show the last verified local snapshot when available, or display an unavailable state. Public repositories/followers use GitHub REST. Each upstream request is cached for ten minutes; refresh rechecks that cache, not an unbounded bypass.
+- Optional GraphQL cross-check: add a server-only `GITHUB_ACTIVITY_TOKEN` under Portfolio > Settings > Environment Variables > Production, then redeploy. Start with the least-privileged token GitHub accepts for reading public user data; do not grant `repo` or organization access. Do not put the token in Git or `NEXT_PUBLIC_` variables. GraphQL reads daily counts only, and its dates/counts must agree with the signed-out public calendar before it is marked verified. The site works without this token.
+- To make anonymized private counts visible, use GitHub's own profile contribution settings only when comfortable publishing those counts. The app does not expose private repository, organization, or commit details.
 
 ## Search Console after launch
 

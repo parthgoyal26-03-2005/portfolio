@@ -7,14 +7,13 @@ export const PROFILE = {
   introduction:
     "I'm Parth, a full-stack engineer building thoughtful interfaces, reliable systems, and playful digital experiences.",
   location: "New Delhi, India",
-  resume:
-    "https://drive.google.com/file/d/1IeWrhWVEJUccD7EH-3vOyBhFlfHQfZ-K/view?usp=sharing",
+  resume: "/resume.pdf",
   description:
     "Full-stack software engineer and product builder. Explore Parth Goyal's work in desktop applications, e-commerce, real-time systems, and AI workflows.",
   about:
     "I like working across the whole product: the interface people touch, the systems behind it, and the small details that make it feel considered. My work spans desktop companions, real-time applications, client storefronts, and AI workflows.",
   education:
-    "B.Tech in Information Technology, Bharati Vidyapeeth's College of Engineering, New Delhi. 2023-2027. GPA: 9.12/10.",
+    "B.Tech in Information Technology, Bharati Vidyapeeth's College of Engineering, New Delhi. 2023-2027. GPA: 9.21/10.",
   email: SITE.email,
 } as const;
 
@@ -47,7 +46,7 @@ export const SELECTED_WORK: readonly Work[] = [
     summary:
       "A little company for your desktop. A Windows companion with personality, responsive movement, and a life beyond the browser.",
     role: "Product design & desktop engineering",
-    technologies: ["Electron", "React", "TypeScript", "PixiJS"],
+    technologies: ["Electron", "React", "TypeScript", "PixiJS", "Node.js", "Windows APIs"],
     image: "/work/kuru-current.webp",
     imageAlt:
       "Current Kuru website showing its Raiko desktop companion",
@@ -102,7 +101,7 @@ export const SELECTED_WORK: readonly Work[] = [
     summary:
       "Real-time conversations, shared rooms, and a responsive chat interface powered by persistent WebSocket connections.",
     role: "Full-stack development",
-    technologies: ["React", "WebSockets", "Express", "Clerk"],
+    technologies: ["React", "Node.js", "Express", "Socket.IO", "WebSockets", "Tailwind CSS", "Clerk"],
     image: "/work/darkcomms-home.webp",
     imageAlt: "DarkComms homepage with its green wordmark, navigation, and starfield background",
     repository: "https://github.com/parthgoyal26-03-2005/DarkComms",
@@ -133,6 +132,7 @@ export const SELECTED_WORK: readonly Work[] = [
       "TypeScript",
       "Prisma",
       "PostgreSQL",
+      "Gemini / Groq",
       "Razorpay Test Mode",
     ],
     image: "/work/covers/recoverai.webp",
@@ -200,20 +200,29 @@ export const ALL_WORK: readonly Work[] = [
 
 export const JOURNEY = [
   {
-    period: "Aug - Nov 2026 / Freelance",
+    period: "Sep 2026 - Present / Freelance",
     company: "Newora Jewels",
     role: "Shopify Developer",
     description:
-      "Contributed theme customizations across responsive navigation, product cards, INR formatting, and quantity controls. Added delivery and exchange/replacement messaging on the development branch.",
+      "Configure automated collections, storefront filters and four custom metafields. Improve responsive product media while preserving existing product and collection-page functionality.",
     technologies: "Shopify / Liquid / JavaScript / CSS",
   },
   {
     period: "Jun - Aug 2025",
-    company: "PayMeIndia / AstroSutra",
+    company: "PayMe India",
+    project: "Viranchi AI",
     role: "Software Development Intern",
     description:
-      "Built reusable Next.js components and core frontend modules. Developed REST endpoints with Django REST Framework for authentication and business workflows, working alongside the team through reviews and deployment.",
-    technologies: "Next.js / Django REST Framework / REST APIs",
+      "Delivered three frontend modules and 15+ reusable React and Next.js components. Implemented 12+ Django REST Framework endpoints for authentication and application workflows backed by PostgreSQL.",
+    technologies: "React / Next.js / Django REST Framework / PostgreSQL",
+  },
+  {
+    period: "Jul 2026",
+    company: "Bharat Electronics Limited",
+    role: "Project Trainee",
+    description:
+      "Developed a React radar-monitoring interface with React Flow and Tailwind CSS to visualize six connected architecture blocks.",
+    technologies: "React / React Flow / Tailwind CSS",
   },
   {
     period: "Leadership",

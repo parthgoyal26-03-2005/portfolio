@@ -6,8 +6,7 @@ import {PROFILE} from "@/app/lib/portfolio";
 import type {createResumeRig} from "./resume-scene";
 import s from "./press.module.css";
 
-const preview="/branding/resume-cover.webp";
-const download="https://drive.usercontent.google.com/download?id=1IeWrhWVEJUccD7EH-3vOyBhFlfHQfZ-K&export=download";
+const preview="/branding/resume-628f79b7.webp";
 let assets:Promise<[typeof import("./resume-scene"),HTMLImageElement]>|undefined;
 
 function prepareResume(){
@@ -97,7 +96,7 @@ export function ResumeDialog({dialog,open}:{dialog:RefObject<HTMLDialogElement|n
       <small>Parth Goyal</small><h2 id="press-resume-title">Resume<b>.</b></h2>
       <div className={s.resumeActions}>
         <a href={PROFILE.resume} target="_blank" rel="noreferrer" className={s.black}><FileText size={16}/> View PDF</a>
-        <a href={download} className={s.pdfDownload}><Download size={16}/> Download PDF</a>
+        <a href={PROFILE.resume} download="Parth-Goyal-Resume.pdf" className={s.pdfDownload}><Download size={16}/> Download PDF</a>
       </div>
     </div>
     <div className={s.resumeStage} data-resume-state={result??"loading"} aria-busy={result===null}>

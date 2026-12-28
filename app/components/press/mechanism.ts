@@ -177,7 +177,7 @@ export function createRig(canvas:HTMLCanvasElement,part:Part,invalidate:()=>void
  let lastW=0,lastH=0;
  function draw(progress:number,intro:number,tilt:number,hover:number,press:number,travel:number,category:string,selected:number){
   const w=canvas.clientWidth,h=canvas.clientHeight;
-  if(!w||!h)return;
+  if(!w||!h||renderer.getContext().isContextLost())return false;
   const narrow=innerWidth<=760,ratio=w/h;
   if(w!==lastW||h!==lastH){
    renderer.setPixelRatio(Math.min(devicePixelRatio,narrow?1.5:1.25,1750/w));
@@ -213,6 +213,7 @@ export function createRig(canvas:HTMLCanvasElement,part:Part,invalidate:()=>void
   camera.position.set(target.x*focus,target.y*focus,distance*(hero?push:1)*(1-zoom)+(target.z+.56)*zoom);
   camera.setViewOffset(w,h,hero&& !narrow?-w*.202*(1-focus):0,hero&&narrow?-h*.012:0,w,h);
   renderer.render(scene,camera);
+  return renderer.info.render.calls>0&&!renderer.getContext().isContextLost();
  }
  function dispose(){
   scene.traverse(m=>{

@@ -506,3 +506,27 @@
 .resumeLoader i::after{content:"";display:block;width:18px;height:24px;border:2px solid #201d1b;border-radius:2px;margin:6px auto}
 @keyframes resume-press{50%{transform:translateY(7px);box-shadow:0 3px 0 #ffffff28}}
 @media(max-width:520px){.page .resumeDialog{padding:18px}.resumeStage{min-height:185px}}
+
+.viranchi{margin:0;overflow:hidden;border:1px solid #27241e2e;border-radius:6px;background:#fffaf4;box-shadow:0 12px 28px #1a130c15}
+.page .viranchi img{display:block;width:100%;height:auto;margin:0;aspect-ratio:1440/565}
+.viranchi figcaption{padding:8px 12px;border-top:1px solid #27241e2e;font:11px/1.4 var(--font-geist-mono)}
+.page .journey article[data-selected=true] .viranchi{animation:viranchi-reveal .4s ease-out both}
+@keyframes viranchi-reveal{from{transform:translateY(5px);opacity:.75}}
+
+.startup{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;overflow:hidden;background:#171615;color:#faf2e1;
+ visibility:hidden;clip-path:inset(0 0 100% 0);pointer-events:none}
+:global(html[data-press-startup="loading"]){overflow:hidden}
+:global(html[data-press-startup="loading"]) .page{interactivity:inert}
+:global(html[data-press-startup="loading"]) .startup{visibility:visible;clip-path:inset(0);pointer-events:auto}
+:global(html[data-press-startup="ready"]) .startup,:global(html[data-press-startup="fallback"]) .startup{
+ transition:clip-path .46s cubic-bezier(.72,0,.24,1),visibility 0s .46s}
+.startupAssembly{display:grid;justify-items:center;gap:22px}
+.startupAssembly span{font:12px/1.5 var(--font-geist-mono);color:#e1d7c9}
+.startupKeys{display:flex;gap:7px;padding:9px 10px 13px;border:1px solid #5c5448;border-radius:6px;background:#27231e}
+.startupKeys i{width:34px;height:29px;border-radius:5px;background:#e9dfcd;box-shadow:0 4px 0 #a99882;
+ animation:boot-strike .96s cubic-bezier(.34,0,.32,1) infinite}
+.startupKeys i:nth-child(2){animation-delay:.11s}
+.startupKeys i:nth-child(3){animation-delay:.22s;background:#ff5a2a;box-shadow:0 4px 0 #8a310f}
+.startup>button{position:absolute;bottom:max(24px,env(safe-area-inset-bottom));right:24px;min-height:44px;padding:0 12px;color:inherit;text-decoration:underline;cursor:pointer}
+@keyframes boot-strike{30%,48%{transform:translateY(4px);box-shadow:0 1px 0 #a99882}}
+@media(prefers-reduced-motion:reduce){.startup,.startupKeys i,.page .journey article[data-selected=true] .viranchi{animation:none!important;transition:none!important}}

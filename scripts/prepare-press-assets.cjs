@@ -1,5 +1,6 @@
 // Derivatives of the approved monogram and existing portfolio sprite frames.
 const fs=require("node:fs/promises");
+const {createHash}=require("node:crypto");
 const path=require("node:path");
 const sharp=require("sharp");
 const root=path.resolve(__dirname,"..");
@@ -33,8 +34,10 @@ async function main(){
   const stamp=await sharp(path.join(press,"brand-ink.svg")).resize({height:62}).png().toBuffer();
   await sharp(original).composite([{input:patch,left:64,top:50},{input:stamp,left:70,top:61}]).png().toFile(card);
   if(process.argv[2]){
+    const pdf=await fs.readFile(path.join(pub,"resume.pdf"));
+    const hash=createHash("sha256").update(pdf).digest("hex").slice(0,8);
     await sharp(process.argv[2]).resize({width:760,withoutEnlargement:true})
-      .webp({quality:86}).toFile(path.join(brand,"resume-cover.webp"));
+      .webp({quality:87}).toFile(path.join(brand,`resume-${hash}.webp`));
   }
   const manifest=JSON.parse(await fs.readFile(path.join(pub,"neko","manifest.json"),"utf8"));
   const clips=[...Object.values(manifest.clips),...Object.values(manifest.directionalWalk)];

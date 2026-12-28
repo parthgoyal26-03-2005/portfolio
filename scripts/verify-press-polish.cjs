@@ -33,7 +33,7 @@ async function main(){
  }
  let releaseCover=()=>{};
  const coverPermission=new Promise(resolve=>{releaseCover=resolve});
- if(!fallback&&!timing&&!throttle)await page.route("**/branding/resume-cover.webp",async route=>{
+ if(!fallback&&!timing&&!throttle)await page.route("**/branding/resume-*.webp",async route=>{
   // Permit the texture after the test has inspected the real loading state.
   await coverPermission;await route.continue();
  });
@@ -46,7 +46,7 @@ async function main(){
   await dialog.waitFor();
   const stage=dialog.locator("[data-resume-state]");
   const result={base,runName};
-  for(const label of ["View PDF","Download PDF"])assert.match(await dialog.getByRole("link",{name:label}).getAttribute("href"),/drive/);
+  for(const label of ["View PDF","Download PDF"])assert.equal(await dialog.getByRole("link",{name:label}).getAttribute("href"),"/resume.pdf");
   if(fallback){
    await dialog.getByText("View or download the PDF above.").waitFor();
    await page.screenshot({path:path.join(dir,"fallback-resume.jpg")});
@@ -61,7 +61,7 @@ async function main(){
      await dialog.waitFor({state:"hidden"});
      releaseCover();
      await page.waitForTimeout(700);
-     assert.equal(await stage.locator("canvas").getAttribute("data-first-frame-ms"),null);
+     assert.equal(await page.locator("dialog:has(#press-resume-title) canvas").getAttribute("data-first-frame-ms"),null);
      await open.focus();await page.keyboard.press("Enter");
     }
     releaseCover();

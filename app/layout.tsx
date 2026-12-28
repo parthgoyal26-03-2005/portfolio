@@ -60,7 +60,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${bodyFont.variable} ${monoFont.variable} ${displayFont.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${bodyFont.variable} ${monoFont.variable} ${displayFont.variable}`}>
       <body>
         {children}
         {process.env.VERCEL === "1" && <Analytics />}

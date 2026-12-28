@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Press from "@/app/components/press/Press";
+import { Startup } from "@/app/components/press/Startup";
 import { PROFILE } from "@/app/lib/portfolio";
 import { SOCIAL_LINKS } from "@/app/lib/data";
 
@@ -26,6 +27,7 @@ export default function Home() {
     knowsAbout: ["React", "Next.js", "Shopify", "WebSockets", "Backend development", "AI integration"],
   };
   return <>
+    <Startup />
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(person).replace(/</g, "\\u003c") }} />
     <Press />
   </>;

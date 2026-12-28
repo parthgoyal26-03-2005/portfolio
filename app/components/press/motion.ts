@@ -21,6 +21,11 @@ export function useMotion(ref:RefObject<HTMLElement|null>){
   let selected=0,dead=false,frame=0,last=-1,category="";
   let previousStill:boolean|undefined,previousFlow:boolean|undefined;
   const cleanups:(()=>void)[]=[];
+  const documentRoot=document.documentElement;
+  const booting=()=>documentRoot.dataset.pressStartup==="loading";
+  const finishStartup=(phase:"ready"|"fallback")=>{
+   if(booting())window.dispatchEvent(new CustomEvent("pressstartupfinish",{detail:phase}));
+  };
   const hero=root.querySelector<HTMLElement>("[data-person]")!;
   const gallery=root.querySelector<HTMLElement>("[data-gallery]")!;
   const bio=root.querySelector<HTMLElement>("#about")!;
@@ -31,6 +36,7 @@ export function useMotion(ref:RefObject<HTMLElement|null>){
   const fallback=()=>{
     root.dataset.still=String(reduce.matches||compact.matches||navigator.hardwareConcurrency<3);
     root.dataset.flow=String(handheld.matches);
+    if(root.dataset.still==="true")finishStartup("fallback");
     rigs.forEach(r=>{r.dirty=true});request();
   };
   const sound=(detail=1)=>root.dispatchEvent(new CustomEvent("project",{detail}));
@@ -56,7 +62,7 @@ export function useMotion(ref:RefObject<HTMLElement|null>){
     if(r.part==="pad")location.hash=["about","toolkit","work"][i];
     if(r.part==="tools"){selected=i;root.dispatchEvent(new CustomEvent("technology",{detail:i}))}
    });
-   on(c,"webglcontextlost",()=>{r.failed=true;delete r.el.dataset.loaded});
+   on(c,"webglcontextlost",()=>{r.failed=true;delete r.el.dataset.loaded;if(r.part==="pad")finishStartup("fallback")});
    if(r.part==="tools"){
     on(root,"play-key",e=>{selected=(e as CustomEvent).detail;touch(selected)});
     on(root,"category",e=>{category=(e as CustomEvent).detail;r.dirty=true;request()});
@@ -96,7 +102,7 @@ export function useMotion(ref:RefObject<HTMLElement|null>){
     if(rect.bottom<0||rect.top>innerHeight){r.p=p;r.dirty=true;continue}
     if(r.p!==p){el.style.setProperty("--p",String(p));r.dirty=true;r.p=p}
     if(still||r.failed||!r.model||!canvas.clientWidth)continue;
-    if(r.time<0)r.time=now;
+    if(r.time<0)r.time=heroTrack&&booting()?now-1080:now;
     const intro=heroTrack?clamp((now-r.time)/1080):1;
     const time=clamp((now-r.started)/380);
     const active=Math.abs(r.tilt-r.goal)>.002;
@@ -106,8 +112,18 @@ export function useMotion(ref:RefObject<HTMLElement|null>){
     // Compression followed by a short damped rebound.
     const travel=time===1?(part==="enter"&&r.hover===0?.5:0):
       time<.34?ease(time,0,.34):Math.cos((time-.34)*8)*Math.exp(-6*(time-.34));
-    r.model.draw(p,intro,r.tilt,r.hover,r.press,travel,category,selected);
-    if(!el.dataset.loaded)el.dataset.loaded="yes";
+    try{
+     if(!r.model.draw(p,intro,r.tilt,r.hover,r.press,travel,category,selected))continue;
+    }catch{
+     r.failed=true;delete el.dataset.loaded;if(heroTrack)finishStartup("fallback");continue;
+    }
+    if(!el.dataset.loaded){
+     el.dataset.loaded="yes";
+     if(heroTrack){
+      el.dataset.firstFrameMs=String(Math.round(performance.now()));
+      finishStartup("ready");
+     }
+    }
     if(heroTrack)el.style.setProperty("--intro",String(intro));
     r.dirty=active||time<1||intro<1;
     if(r.dirty)request();
@@ -151,14 +167,17 @@ export function useMotion(ref:RefObject<HTMLElement|null>){
   rigs.forEach(r=>resize.observe(r.el));
   let engaged=false,idle=0;
   function build(r:typeof rigs[number]){
-   if(!r.near||r.model||r.building||r.failed||root.dataset.still==="true"||document.hidden)return;
+   if(!r.near||r.model||r.building||r.failed||root.dataset.still==="true"||document.hidden||
+      (r.part==="pad"&&documentRoot.dataset.pressStartup==="fallback"))return;
    r.building=true;
    void import("./mechanism").then(({createRig})=>{
-    if(dead||!r.near||root.dataset.still==="true")return;
+    if(dead||!r.near||root.dataset.still==="true"||
+       (r.part==="pad"&&documentRoot.dataset.pressStartup==="fallback"))return;
     r.model=createRig(r.canvas,r.part,()=>{r.dirty=true;request()});r.dirty=true;request();
-   }).catch(()=>{r.failed=true;request()}).finally(()=>{r.building=false});
+   }).catch(()=>{r.failed=true;if(r.part==="pad")finishStartup("fallback");request()}).finally(()=>{r.building=false});
   }
   function schedule(){
+   if(booting()){rigs.filter(r=>r.part==="pad").forEach(build);return}
    if(engaged){rigs.forEach(build);return}
    if(handheld.matches||document.readyState!=="complete")return;
    // Keep the real hero image on the critical path; initialize its rig in a browser idle slot.
@@ -176,6 +195,12 @@ export function useMotion(ref:RefObject<HTMLElement|null>){
   },{rootMargin:"125px"});
   rigs.forEach(r=>observer.observe(r.el));
   on(window,"scroll",request);on(window,"resize",fallback);
+  on(window,"pressstartup",()=>{
+   if(documentRoot.dataset.pressStartup==="fallback"){
+    const pad=rigs.find(r=>r.part==="pad")!;
+    if(!pad.el.dataset.loaded){pad.failed=true;pad.model?.dispose();pad.model=null;}
+   }
+  });
   on(document,"visibilitychange",()=>{request();schedule()});
   on(window,"load",schedule);
   const adjust=()=>{fallback();for(const r of rigs){observer.unobserve(r.el);observer.observe(r.el)}};

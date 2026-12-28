@@ -1,4 +1,4 @@
-export type ActivityDay = { date: string; count: number };
+export type ActivityDay = { date: string; count: number; level?: number };
 export type ActivityCalendar = { year: number; days: ActivityDay[] };
 
 export function activityYear(url?: string) {
@@ -32,13 +32,16 @@ export function leetcodeCalendar(value: unknown, year: number): ActivityCalendar
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
     const counts = new Map<string, number>();
     for (const [timestamp, count] of Object.entries(parsed)) {
+      if (!/^\d+$/.test(timestamp)) return null;
       const seconds = Number(timestamp);
       if (!Number.isSafeInteger(seconds) || seconds < 0 || !Number.isSafeInteger(count) || (count as number) < 0) return null;
       const date = new Date(seconds * 1000);
       if (!Number.isFinite(date.getTime())) return null;
       if (date.getUTCFullYear() !== year) continue;
       const key = date.toISOString().slice(0, 10);
-      counts.set(key, (counts.get(key) || 0) + (count as number));
+      const sum = (counts.get(key) || 0) + (count as number);
+      if (!Number.isSafeInteger(sum)) return null;
+      counts.set(key, sum);
     }
     // LeetCode's calendar is sparse: omitted dates are actual zero-submission days.
     return { year, days: datesInYear(year).map(date => ({ date, count: counts.get(date) || 0 })) };
@@ -46,8 +49,40 @@ export function leetcodeCalendar(value: unknown, year: number): ActivityCalendar
 }
 
 export function activityWeeks(calendar: ActivityCalendar) {
-  const padding = new Date(`${calendar.year}-01-01T00:00:00Z`).getUTCDay();
+  const padding = new Date(calendar.days[0]?.date ?? `${calendar.year}-01-01`).getUTCDay();
   const cells: (ActivityDay | null)[] = [...Array<null>(padding).fill(null), ...calendar.days];
   while (cells.length % 7) cells.push(null);
   return Array.from({ length: cells.length / 7 }, (_, index) => cells.slice(index * 7, index * 7 + 7));
+}
+
+export function activityRange(date: Date, year?: number) {
+  const day = (value: Date) => value.toISOString().slice(0, 10);
+  const current = date.getUTCFullYear();
+  const previous = current - 1;
+  const month = date.getUTCMonth();
+  const lastDay = new Date(Date.UTC(previous, month + 1, 0)).getUTCDate();
+  return year === undefined
+    ? { from: day(new Date(Date.UTC(previous, month, Math.min(lastDay, date.getUTCDate())))), to: day(date) }
+    : { from: `${year}-01-01`, to: year === current ? day(date) : `${year}-12-31` };
+}
+
+export function completeRange(value: unknown, from: string, to: string): ActivityDay[] | null {
+  if (!Array.isArray(value)) return null;
+  const start = Date.parse(from), end = Date.parse(to);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start || end - start > 366 * 86400000) return null;
+  const days = new Map<string, ActivityDay>();
+  for (const day of value) {
+    if (!day || typeof day.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day.date) || !Number.isFinite(Date.parse(day.date)) ||
+      new Date(day.date).toISOString().slice(0, 10) !== day.date || !Number.isSafeInteger(day.count) || day.count < 0 ||
+      (day.level !== undefined && (!Number.isInteger(day.level) || day.level < 0 || day.level > 4)) || days.has(day.date)) return null;
+    days.set(day.date, {date:day.date,count:day.count,...(day.level!==undefined&&{level:day.level})});
+  }
+  const result: ActivityDay[] = [];
+  for (let time = start; time <= end; time += 86400000) {
+    const date = new Date(time).toISOString().slice(0, 10);
+    const entry = days.get(date);
+    if (!entry) return null;
+    result.push(entry);
+  }
+  return result;
 }

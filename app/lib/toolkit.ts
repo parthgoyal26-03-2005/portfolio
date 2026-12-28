@@ -41,6 +41,11 @@ export const RESUME_TOOLKIT: readonly ToolkitItem[] = [
   { id: "vercel", name: "Vercel", group: "DevOps & tools", logo: "vercel", light: true },
   { id: "agile", name: "Agile", group: "DevOps & tools", concept: "agile" },
   { id: "rest", name: "REST APIs", group: "DevOps & tools", concept: "api" },
+  { id: "sql", name: "SQL", group: "Databases", concept: "api" },
+  { id: "responsive", name: "Responsive design", group: "Frontend", concept: "model" },
+  { id: "auth", name: "Authentication", group: "Backend", concept: "api" },
+  { id: "react-flow", name: "React Flow", group: "Frontend", concept: "model" },
+  { id: "pixijs", name: "PixiJS", group: "Frontend", concept: "model" },
 ];
 
 export const KINETIC_TOOLKIT = RESUME_TOOLKIT.filter(item => item.logo);

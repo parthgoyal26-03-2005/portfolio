@@ -6,7 +6,6 @@ import {ArrowDown,ArrowUp,CornerDownLeft,Plus,Menu,X,Download} from "lucide-reac
 import {PROFILE,JOURNEY} from "@/app/lib/portfolio";
 import {SOCIAL_LINKS} from "@/app/lib/data";
 import {RESUME_TOOLKIT} from "@/app/lib/toolkit";
-import Companion from "./Companion";
 import press from "./pg.webp";
 import enter from "./enter.webp";
 import {useMotion} from "./motion";
@@ -22,6 +21,7 @@ import s from "./press.module.css";
 
 const nav=["Work","Toolkit","About","Experience","Services","Contact"];
 const LiveStats=dynamic(()=>import("@/app/components/sections/LiveStats").then(module=>module.LiveStats));
+const Companion=dynamic(()=>import("./Companion"));
 const groups=["Frontend","Backend","Databases","AI & ML","DevOps & tools"];
 const services=[
  ["Websites & storefronts","A responsive marketing site or Shopify theme with product galleries, mobile navigation and inquiry flows.","Newora Jewels"],
@@ -73,6 +73,13 @@ export default function Press(){
  const dialog=useRef<HTMLDialogElement>(null);
  const resume=useRef<HTMLDialogElement>(null);
  const [resumeOpen,showResume]=useState(false);
+ const [companionReady,allowCompanion]=useState(false);
+ useEffect(()=>{
+  function ready(){allowCompanion(true)}
+  window.addEventListener("pressstartup",ready);
+  const frame=requestAnimationFrame(()=>{if(document.documentElement.dataset.pressStartup!=="loading")ready()});
+  return ()=>{cancelAnimationFrame(frame);window.removeEventListener("pressstartup",ready)};
+ },[]);
  function openResume(event:React.MouseEvent<HTMLAnchorElement>){
   if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||!resume.current)return;
   event.preventDefault();
@@ -124,7 +131,7 @@ export default function Press(){
       <div className={s.identity}><small>Software engineer</small>
        <h1><span>Parth</span><br/><span>Goyal</span><b>.</b></h1>
       </div>
-      <Image src={press} preload sizes="(max-width:760px) 100vw, 63vw" alt="PG mechanical keypad" className={s.heroImage}/>
+      <Image src={press} loading="eager" fetchPriority="low" sizes="(max-width:760px) 100vw, 63vw" alt="PG mechanical keypad" className={s.heroImage}/>
       <div className={s.summary}><p>I’m a freelance full-stack developer in New Delhi. I build custom web apps, Shopify storefronts and real-time products.</p>
        <a href="#work" className={s.black}>Explore work <ArrowDown size={17}/></a>
       </div>
@@ -141,7 +148,7 @@ export default function Press(){
    <div className={s.photo} data-guard=""><Image src={portrait} sizes="(max-width:760px) 90vw, 40vw" alt="Parth Goyal, full-stack developer in New Delhi"/></div>
    <div><small>About me</small><h2>Behind<br/>the keys<b>.</b></h2>
     <p>I’m Parth, an independent product builder and full-stack engineer studying information technology in New Delhi.</p>
-       <p>At PayMeIndia, I worked on the React interface and Django APIs. For Newora, I customized the Shopify theme, including the product gallery and mobile navigation.</p>
+       <p>At PayMe India, I worked on the React interface and Django APIs for Viranchi AI. For Newora, I work on Shopify collections, filters and mobile product media.</p>
     <p>I also build my own software. With Kuru, I get to ask a different question: when should a desktop companion get out of your way?</p>
     <div className={s.stack} data-guard="">{PROFILE.education}</div>
     <a {...resumeLink} className={s.black}>View resume <Download size={16}/></a>
@@ -152,11 +159,17 @@ export default function Press(){
    {/* The selected job owns the description and visual, including on phones. */}
    <div className={s.journey}>{JOURNEY.map((job,i)=><article key={job.company} data-selected={role===i}>
     <h3><button aria-pressed={role===i} onClick={()=>chooseRole(i)}>
-     <small>{job.period}</small>{job.company}<span>{job.role}</span>
+     <small>{job.period}</small>{job.company}<span>{job.role}{job.project?" / "+job.project:""}</span>
     </button></h3>
     <div className={s.jobVisual} hidden={role!==i} data-guard="">
      {i===0?<Image unoptimized src="/work/newora-jewels.webp" width={800} height={400} alt="Newora Jewels storefront"/>:
-     <div className={s.jobDiagram}>{(i===1?["Next.js","Django REST","Auth & workflows"]:["Mentorship","Code review","Accessible UI"]).map((v,k)=><span key={v}><small>0{k+1}</small>{v}</span>)}</div>}
+     i===1?<figure className={s.viranchi}>
+      <picture><source media="(max-width: 760px)" srcSet="/work/viranchi-760.webp"/>
+       <Image unoptimized src="/work/viranchi-1440.webp" width={1440} height={565} alt="Viranchi AI homepage showing its navigation, zodiac wheel and Daily Horoscope section"/>
+      </picture>
+      <figcaption>Viranchi AI / Website screenshot</figcaption>
+     </figure>:
+     <div className={s.jobDiagram}>{(i===2?["React","React Flow","Radar monitoring"]:["Mentorship","Code review","Accessible UI"]).map((v,k)=><span key={v}><small>0{k+1}</small>{v}</span>)}</div>}
      <p>{job.description}</p><div data-guard="" className={s.stack}>{job.technologies}</div>
     </div>
    </article>)}</div>
@@ -193,6 +206,6 @@ export default function Press(){
   </footer>
   <Enquiry dialog={dialog}/>
   <ResumeDialog dialog={resume} open={resumeOpen}/>
-  <Companion/>
+  {companionReady&&<Companion/>}
  </main>
 }

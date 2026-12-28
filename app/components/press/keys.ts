@@ -9,7 +9,7 @@ const notes = {
  tailwindcss:"I use utility classes for responsive interfaces.",
  shopify:"I worked on Newora navigation, product galleries and INR formatting.",
  nodejs:"I run the DarkComms messaging server on Node.js.",
- python:"I worked on REST endpoints in Django at PayMeIndia / AstroSutra.",
+ python:"I worked on Django REST endpoints for Viranchi AI at PayMe India.",
  postgresql:"I store payment investigation records in RecoverAI.",
  mongodb:"I use MongoDB in the MERN stack behind Planora.",
  websockets:"I use persistent connections for DarkComms rooms.",

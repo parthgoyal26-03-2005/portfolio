@@ -34,6 +34,7 @@ async function run() {
         } catch { /* Engine support varies. */ }
       });
       await page.goto(base,{waitUntil:"load",timeout:60000});
+      await page.locator("#press-startup").waitFor({state:"hidden",timeout:24000});
       await page.locator("main[data-still]").waitFor();
       await page.evaluate(()=>document.fonts.ready);
       const still=await page.locator("main").getAttribute("data-still");
@@ -87,11 +88,11 @@ async function run() {
         await page.keyboard.press("Escape");
         const toolkit=page.locator("#toolkit");
         await toolkit.getByText("Technology index",{exact:true}).click();
-        await toolkit.getByRole("button",{name:"MongoDB",exact:true}).click();
+        await toolkit.locator("details").getByRole("button",{name:"MongoDB",exact:true}).click();
         assert.match(await toolkit.locator("output").innerText(),/MongoDB/);
         await toolkit.getByText("Technology index",{exact:true}).click();
-        await page.getByRole("button",{name:/PayMeIndia/}).click();
-        await page.getByText(/Built reusable Next.js components/).waitFor();
+        await page.getByRole("button",{name:/PayMe India/}).click();
+        await page.getByRole("img",{name:/Viranchi AI homepage/}).waitFor();
         await page.getByRole("button",{name:/AI integrations/}).click();
         await page.getByText(/recommendations with human review/).last().waitFor();
         await page.getByRole("button",{name:"Open project enquiry"}).click();
@@ -114,7 +115,7 @@ async function run() {
       const footer=page.getByRole("navigation",{name:"Footer"});
       await footer.scrollIntoViewIfNeeded();
       const resume=footer.getByRole("link",{name:"Resume"});
-      assert.match(await resume.getAttribute("href"),/^https:\/\/drive.google.com\//);
+      assert.equal(await resume.getAttribute("href"),"/resume.pdf");
       await page.getByRole("link",{name:"Back to top"}).click();
       await page.waitForFunction(()=>scrollY<80);
       await page.emulateMedia({reducedMotion:"reduce"});

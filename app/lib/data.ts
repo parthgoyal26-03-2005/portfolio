@@ -87,9 +87,9 @@ export const EXPERIENCE = [
   {
     period: "June 2025 - August 2025",
     role: "Software Development Intern",
-    company: "PayMeIndia (AstroSutra Project)",
+    company: "PayMe India (Viranchi AI)",
     description:
-      "Modernized the AstroSutra frontend by architecting 3 core modules and 15+ reusable Next.js components, reducing future development time by 20%. Built 12+ REST API endpoints with Django REST Framework for authentication, business logic, and secure transaction workflows.",
+      "Delivered 3 frontend modules and 15+ reusable React and Next.js components for Viranchi AI. Implemented 12+ Django REST Framework endpoints for authentication and application workflows backed by PostgreSQL.",
     tags: ["Next.js", "Django REST Framework", "REST APIs"],
     accent: "primary" as const,
   },
@@ -98,8 +98,8 @@ export const EXPERIENCE = [
     role: "B.Tech in Information Technology",
     company: "Bharati Vidyapeeth's College of Engineering (BVCOE), New Delhi",
     description:
-      "Pursuing a Bachelor of Technology in Information Technology with a GPA of 9.12/10.0.",
-    tags: ["Information Technology", "GPA 9.12/10"],
+      "Pursuing a Bachelor of Technology in Information Technology with a GPA of 9.21/10.0.",
+    tags: ["Information Technology", "GPA 9.21/10"],
     accent: "secondary" as const,
   },
   {

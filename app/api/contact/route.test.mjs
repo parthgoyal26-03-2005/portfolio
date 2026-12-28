@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import Module from "node:module";
 import { dirname, resolve } from "node:path";
@@ -42,14 +43,16 @@ test("featured projects are Kuru, Newora and DarkComms while RecoverAI keeps its
   const { FEATURED_WORK, SELECTED_WORK, PROFILE } = load("app/lib/portfolio.ts");
   assert.deepEqual(FEATURED_WORK.map(work => work.id), ["kuru", "newora-jewels", "darkcomms"]);
   assert.ok(SELECTED_WORK.find(work => work.id === "recoverai"));
-  assert.equal(new URL(PROFILE.resume).hostname, "drive.google.com");
+  assert.equal(PROFILE.resume, "/resume.pdf");
+  const resume = readFileSync(resolve(root, "public/resume.pdf"));
+  assert.equal(createHash("sha256").update(resume).digest("hex"), "628f79b754e783263acee684444f5fc5953d534ffb9e6962a16a807d0364a2f3");
   for (const work of FEATURED_WORK) assert.ok(existsSync(resolve(root, `public${work.image}`)));
 });
 
 test("toolkit studies include the resume skills and use local brand marks without fake concept logos", () => {
   const { RESUME_TOOLKIT, TOOLKIT_GROUPS, KINETIC_TOOLKIT } = load("app/lib/toolkit.ts");
-  assert.equal(RESUME_TOOLKIT.length, 30);
-  assert.equal(new Set(RESUME_TOOLKIT.map(item => item.id)).size, 30);
+  assert.equal(RESUME_TOOLKIT.length, 35);
+  assert.equal(new Set(RESUME_TOOLKIT.map(item => item.id)).size, 35);
   assert.equal(RESUME_TOOLKIT.filter(item => item.logo).length, 25);
   assert.equal(KINETIC_TOOLKIT.length, 25);
   assert.ok(KINETIC_TOOLKIT.find(item => item.id === "websockets" && item.logo === "websockets" && item.light));
@@ -59,10 +62,10 @@ test("toolkit studies include the resume skills and use local brand marks withou
     assert.ok(Boolean(item.logo) !== Boolean(item.concept));
     if (item.logo) assert.ok(existsSync(resolve(root, `public/tech/${item.logo}.svg`)));
   }
-  assert.deepEqual(RESUME_TOOLKIT.filter(item => item.concept).map(item => item.id).sort(), ["agile", "embeddings", "llms", "rag", "rest"]);
+  assert.deepEqual(RESUME_TOOLKIT.filter(item => item.concept).map(item => item.id).sort(), ["agile", "auth", "embeddings", "llms", "pixijs", "rag", "react-flow", "responsive", "rest", "sql"]);
   assert.ok(!RESUME_TOOLKIT.some(item => ["docker", "aws", "kubernetes"].includes(item.id)));
 });
-const originalEnv = { RESEND_API_KEY: process.env.RESEND_API_KEY, RESEND_FROM_EMAIL: process.env.RESEND_FROM_EMAIL, PRESS_ENABLE_DELIVERY: process.env.PRESS_ENABLE_DELIVERY, PORTFOLIO_TEST_INBOX: process.env.PORTFOLIO_TEST_INBOX };
+const originalEnv = { RESEND_API_KEY: process.env.RESEND_API_KEY, RESEND_FROM_EMAIL: process.env.RESEND_FROM_EMAIL, PRESS_ENABLE_DELIVERY: process.env.PRESS_ENABLE_DELIVERY, PORTFOLIO_TEST_INBOX: process.env.PORTFOLIO_TEST_INBOX, GITHUB_ACTIVITY_TOKEN: process.env.GITHUB_ACTIVITY_TOKEN };
 let networkCalls;
 
 beforeEach((t) => {
@@ -70,6 +73,7 @@ beforeEach((t) => {
   process.env.RESEND_FROM_EMAIL = "Portfolio <hello@example.com>";
   process.env.PRESS_ENABLE_DELIVERY = "yes";
   delete process.env.PORTFOLIO_TEST_INBOX;
+  delete process.env.GITHUB_ACTIVITY_TOKEN;
   networkCalls = 0;
   t.mock.method(globalThis, "fetch", async () => {
     networkCalls++;
@@ -266,16 +270,28 @@ test("contact times out and aborts a stalled SDK send", async (t) => {
   assert.deepEqual(await response.json(), { error: CONTACT_COPY.errors.timeout });
 });
 
-function githubTransport(url) {
-  if (url.startsWith("https://api.github.com/")) return json({ public_repos: 0, followers: 7 });
-  const year = Number(new URL(url).searchParams.get("y"));
-  return json({ total: { [year]: 10 } });
+function calendarHtml(from,to,{skipLast=false,total=3}={}) {
+  const cells = [];
+  const labels = [];
+  for (let time=Date.parse(from), index=0; time<=Date.parse(to)-(skipLast?86400000:0); time+=86400000,index++) {
+    const date = new Date(time).toISOString().slice(0,10);
+    cells.push(`<td id="day-${index}" data-date="${date}" data-level="${index===1?2:0}"></td>`);
+    labels.push(`<tool-tip for="day-${index}">${index===1?"3":"No"} contributions on January 2nd.</tool-tip>`);
+  }
+  return new Response(`<h2 id="js-contribution-activity-description">${total} contributions</h2><table class="ContributionCalendar-grid"><tr>${cells.join("")}</tr></table>${labels.join("")}`);
 }
 
-test("GitHub returns genuine zeros, full contributions, yearly counts, caching, and timeouts", async (t) => {
+function githubTransport(url, options) {
+  if (url.startsWith("https://api.github.com/")) return json({ public_repos: 0, followers: 7 });
+  const params = new URL(url).searchParams;
+  const rolling=load("app/lib/activity.ts").activityRange(new Date());
+  return calendarHtml(params.get("from")??rolling.from,params.get("to")??rolling.to,options);
+}
+
+test("GitHub returns genuine zeros and matches the public rolling window and levels", async (t) => {
   t.mock.method(globalThis, "fetch", async (url, init) => {
     assert.ok(init.signal instanceof AbortSignal);
-    assert.ok([3600, 86400].includes(init.next.revalidate));
+    assert.equal(init.next.revalidate,600);
     return githubTransport(url);
   });
   const response = await github();
@@ -284,14 +300,16 @@ test("GitHub returns genuine zeros, full contributions, yearly counts, caching, 
   assert.equal(data.available, true);
   assert.equal(data.repos, 0);
   assert.equal(data.followers, 7);
-  assert.equal(data.contributions, (new Date().getFullYear() - 2020 + 1) * 10);
-  assert.equal(data.contributionsSince, 2020);
-  assert.equal(data.byYear.length, 4);
+  assert.equal(data.contributions, 3);
+  assert.equal(data.calendar.days[1].level,2);
+  assert.equal(data.calendar.days[0].date,data.from);
+  assert.equal(data.calendar.days.at(-1).date,data.to);
+  assert.equal(data.source,"github-public-profile");
 });
 
 test("GitHub does not present a partial contribution sum as a complete total", async (t) => {
-  t.mock.method(globalThis, "fetch", async (url) => url.endsWith("?y=2020") ? json({}, 503) : githubTransport(url));
-  const data = await (await github()).json();
+  t.mock.method(globalThis, "fetch", async (url) => githubTransport(url,{skipLast:true}));
+  const data = await (await github(new Request("https://portfolio.test/api/github-stats?year=2020"))).json();
   assert.equal(data.available, true);
   assert.equal(data.contributions, null);
   assert.equal(data.followers, 7);
@@ -307,19 +325,19 @@ test("GitHub preserves contribution data when the profile fails", async (t) => {
 });
 
 test("GitHub reports total upstream failure as unavailable, not zero", async () => {
-  const response = await github();
+  const response = await github(new Request("https://portfolio.test/api/github-stats?year=2021"));
   const data = await response.json();
   assert.equal(response.status, 503);
   assert.equal(data.available, false);
   assert.equal(data.repos, null);
   assert.equal(data.followers, null);
   assert.equal(data.contributions, null);
-  assert.ok(data.byYear.every((entry) => entry.count === null));
+  assert.equal(data.calendar,null);
 });
 
 test("GitHub rejects malformed and negative upstream counts", async (t) => {
   t.mock.method(globalThis, "fetch", async () => json({ public_repos: -1, followers: "7", total: {} }));
-  assert.equal((await github()).status, 503);
+  assert.equal((await github(new Request("https://portfolio.test/api/github-stats?year=2022"))).status, 503);
 });
 
 function leetcodeData() {
@@ -387,14 +405,40 @@ test("LeetCode forwards selected year and returns only actual submission calenda
   assert.equal((await (await leetcode(new Request("https://portfolio.test?year=2025"))).json()).calendar, null);
 });
 
-test("GitHub exposes the selected year's real calendar without inventing missing history", async (t) => {
-  const days = Array.from({ length: 365 }, (_, index) => ({ date: new Date(Date.UTC(2025, 0, index + 1)).toISOString().slice(0, 10), count: index === 1 ? 3 : 0 }));
-  t.mock.method(globalThis, "fetch", async url => url.endsWith("?y=2025") ? json({ total: { 2025: 3 }, contributions: days }) : githubTransport(url));
+test("GitHub exposes the selected year and explicitly marks a verified cached fallback", async (t) => {
+  let partial=false;
+  t.mock.method(globalThis, "fetch", async url => githubTransport(url,{skipLast:partial}));
   const data = await (await github(new Request("https://portfolio.test/api/github-stats?year=2025"))).json();
   assert.equal(data.calendar.year, 2025);
   assert.equal(data.calendar.days[1].count, 3);
-  days.pop();
-  assert.equal((await (await github(new Request("https://portfolio.test?year=2025"))).json()).calendar, null);
+  partial=true;
+  const stale=await (await github(new Request("https://portfolio.test/api/github-stats?year=2025"))).json();
+  assert.equal(stale.contributions,3);
+  assert.equal(stale.stale,true);
+});
+
+test("GitHub never publishes extra counts present only in the authenticated calendar", async (t) => {
+  process.env.GITHUB_ACTIVITY_TOKEN="mock-only";
+  let privateCount=4;
+  t.mock.method(globalThis,"fetch",async (url,init)=>{
+    if(url!=="https://api.github.com/graphql"){
+      assert.equal(init.headers?.Authorization,undefined);
+      return githubTransport(url);
+    }
+    assert.equal(init.headers.Authorization,"Bearer mock-only");
+    const {from}=JSON.parse(init.body).variables;
+    const days=Array.from({length:365},(_,i)=>({
+      date:new Date(Date.parse(from)+i*86400000).toISOString().slice(0,10),
+      contributionCount:i===1?privateCount:0,
+    }));
+    return json({data:{user:{contributionsCollection:{contributionCalendar:{weeks:[{contributionDays:days}]}}}}});
+  });
+  const request=new Request("https://portfolio.test/api/github-stats?year=2023");
+  const visible=await (await github(request)).json();
+  assert.equal(visible.contributions,3);
+  assert.equal(visible.source,"github-public-profile");
+  privateCount=3;
+  assert.equal((await (await github(request)).json()).source,"github-graphql-verified");
 });
 
 test("LeetCode rejects GraphQL errors, missing users, missing counts, and inconsistent totals", async (t) => {
@@ -423,9 +467,9 @@ test("stats endpoints pass bounded abort signals and tolerate timeout failures",
   const timeouts = [];
   t.mock.method(AbortSignal, "timeout", (ms) => { timeouts.push(ms); return AbortSignal.abort(); });
   t.mock.method(globalThis, "fetch", async (_, init) => { init.signal.throwIfAborted(); });
-  assert.equal((await github()).status, 503);
+  assert.equal((await github(new Request("https://portfolio.test/api/github-stats?year=2024"))).status, 503);
   assert.equal((await leetcode()).status, 503);
-  assert.ok(timeouts.length > 1 && timeouts.every((ms) => ms === 8000));
+  assert.deepEqual(timeouts.sort(),[7000,7000,8000]);
 });
 
 test("contact initial markup has semantic labels, native limits, and the redesign class contract", () => {
