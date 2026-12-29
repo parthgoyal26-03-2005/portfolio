@@ -17,7 +17,7 @@
 | Motion and mechanical keyboard | `app/components/press/Startup.tsx`, `motion.ts`, `mechanism.ts`, `keys.ts` |
 | Project demos | `app/components/press/Showcase.tsx`, `Artwork.tsx`, `public/work/demos` |
 | Neko | `app/components/press/Companion.tsx`, `app/lib/neko.ts`, `public/neko` |
-| Resume | `public/resume.pdf`, `app/components/press/Resume.tsx`, `resume-scene.ts`, `public/branding/resume-628f79b7.webp` |
+| Resume | `public/resume.pdf`, `app/components/press/Resume.tsx`, `resume-scene.ts`, `public/branding/resume-134aebb4.webp` |
 | Public coding activity | `app/api/github-stats/route.ts`, `app/api/leetcode-stats/route.ts`, `app/lib/activity.ts`, `app/components/sections/LiveStats.tsx` |
 | PG artwork | `app/components/press/brand-ink.svg`, `brand-ivory.svg`, `public/branding`; rebuild derivatives using `scripts/prepare-press-assets.cjs` |
 | Enquiry | `app/components/press/Enquiry.tsx`, `inquiry.ts`, `app/api/contact/route.ts` |
@@ -30,6 +30,11 @@
 3. Fetch `origin/main`, review the complete diff and integrate via the existing Git-connected Vercel production workflow. Check the production alias and SHA in Vercel; then repeat browser and metadata checks on the canonical domain. Avoid deploying separate copies.
 4. For a critical regression, use Vercel's production rollback to the last verified deployment, then revert the offending commit on GitHub. Verify the domain and restore automatic production assignment as appropriate. Do not rewrite main.
 
+## Neko browser checks
+
+- Roaming keeps the slow obstacle-aware waypoint planner and the original resting clips. Cursor follow uses a separate viewport-based motion profile and only requests frames while chasing or reacting.
+- After building, run `node scripts/verify-neko-follow.cjs --record` and again with `--compact`. The test exercises mouse input at both sizes, including slow tracking, corner-to-corner pursuit, scroll, pointer capture, and release. It writes timings and an optional recording to `PORTFOLIO_EVIDENCE`; keep recordings out of the deployment.
+
 ## Enquiry delivery
 
 1. Local only: start the loopback server with `PORTFOLIO_TEST_INBOX=1` to capture sample submissions in a short-lived in-memory inbox. Remove that flag outside QA. Local receipts explicitly say no email was sent.
@@ -41,7 +46,7 @@
 ## Resume and public activity
 
 - Publish the PDF at the stable canonical path `/resume.pdf`. Render page one of that exact PDF for the 3D texture, give the texture a new hash-based filename, update the view/download check and digest test, and verify SHA-256 from the live HTTP response. The legacy cover path redirects to the current texture. The old Google Drive URL is externally hosted and cannot be redirected by this repo.
-- The new file has SHA-256 `628f79b754e783263acee684444f5fc5953d534ffb9e6962a16a807d0364a2f3`. Its PayMe India entry still says AstroSutra; the experience card uses the user's explicitly confirmed display name Viranchi AI.
+- The current file has SHA-256 `134aebb48e7b69ff0311e5aa992c94b4dc4a69afeae3c7bc3576edbb48a5e234`. The PDF URL revalidates against the deployment, and both the legacy cover URL and immediately previous texture URL redirect to the hash-versioned preview.
 - The activity panel compares last-year and selected calendar-year views using the actual dates from GitHub's signed-out public calendar, including any restricted contribution counts the profile owner has elected to show publicly. The markup is not a stable API: if it becomes incomplete or disagrees with the headline total, show the last verified local snapshot when available, or display an unavailable state. Public repositories/followers use GitHub REST. Each upstream request is cached for ten minutes; refresh rechecks that cache, not an unbounded bypass.
 - Optional GraphQL cross-check: add a server-only `GITHUB_ACTIVITY_TOKEN` under Portfolio > Settings > Environment Variables > Production, then redeploy. Start with the least-privileged token GitHub accepts for reading public user data; do not grant `repo` or organization access. Do not put the token in Git or `NEXT_PUBLIC_` variables. GraphQL reads daily counts only, and its dates/counts must agree with the signed-out public calendar before it is marked verified. The site works without this token.
 - To make anonymized private counts visible, use GitHub's own profile contribution settings only when comfortable publishing those counts. The app does not expose private repository, organization, or commit details.

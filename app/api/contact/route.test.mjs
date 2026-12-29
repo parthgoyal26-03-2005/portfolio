@@ -45,7 +45,7 @@ test("featured projects are Kuru, Newora and DarkComms while RecoverAI keeps its
   assert.ok(SELECTED_WORK.find(work => work.id === "recoverai"));
   assert.equal(PROFILE.resume, "/resume.pdf");
   const resume = readFileSync(resolve(root, "public/resume.pdf"));
-  assert.equal(createHash("sha256").update(resume).digest("hex"), "628f79b754e783263acee684444f5fc5953d534ffb9e6962a16a807d0364a2f3");
+  assert.equal(createHash("sha256").update(resume).digest("hex"), "134aebb48e7b69ff0311e5aa992c94b4dc4a69afeae3c7bc3576edbb48a5e234");
   for (const work of FEATURED_WORK) assert.ok(existsSync(resolve(root, `public${work.image}`)));
 });
 

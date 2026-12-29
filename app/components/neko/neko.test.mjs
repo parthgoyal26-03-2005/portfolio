@@ -63,6 +63,61 @@ test("gentle walking accelerates smoothly and does not exceed its configured spe
   }
 });
 
+test("responsive follow runs at a distance and brakes to a stable stop without crossing its target", () => {
+  const c = new NekoController(approved(), .067);
+  const viewport = { width: 1440, height: 900 };
+  c.setPointer({ x: 1300, y: 16 });
+  let state = c.tick(16, viewport, false, true);
+  const first = state.x;
+  const activities = new Set([state.activity]);
+  state = c.tick(16, viewport, false, true);
+  assert.ok(state.x - first > first, "accelerates from rest");
+  activities.add(state.activity);
+  for (let i = 0; i < 110; i++) {
+    const next = c.tick(16, viewport, false, true);
+    assert.ok(next.x >= state.x && next.x <= 1284);
+    assert.ok(next.x - state.x <= 16.81);
+    state = next;
+    activities.add(state.activity);
+  }
+  assert.deepEqual([...activities], ["walk", "run", "idle"]);
+  assert.ok(state.x >= 1277);
+  c.setPointer({ x: 1298, y: 18 });
+  assert.deepEqual(c.tick(16, viewport, false, true), state, "ignores tiny input jitter at rest");
+});
+
+test("responsive tracking agrees across refresh rates and preserves direction during a reversal", () => {
+  const viewport = { width: 1800, height: 950 };
+  const start = () => {
+    const c = new NekoController(approved(), .067);
+    c.setPointer({ x: 1680, y: 630 });
+    return c;
+  };
+  const samples = [30, 60, 120].map(hz => {
+    const c = start();
+    let state;
+    for (let i = 0; i < hz; i++) state = c.tick(1000 / hz, viewport, false, true);
+    return state;
+  });
+  assert.ok(samples[0].x > 900, "covers most of the distance within a second");
+  for (const sample of samples.slice(1)) {
+    assert.ok(Math.hypot(sample.x - samples[0].x, sample.y - samples[0].y) < 7);
+  }
+  const c = start();
+  let state;
+  for (let i = 0; i < 36; i++) state = c.tick(16, viewport, false, true);
+  const before = state;
+  c.setPointer({ x: -60, y: -60 });
+  const turning = c.tick(16, viewport, false, true);
+  assert.ok(turning.x > before.x, "retains momentum briefly during an abrupt reversal");
+  for (let i = 0; i < 110; i++) {
+    state = c.tick(16, viewport, false, true);
+    assert.ok(state.x >= 0 && state.y >= 0);
+  }
+  assert.ok(Math.hypot(state.x, state.y) <= 6.01);
+  assert.equal(state.activity, "idle");
+});
+
 test("verified variable frame durations override FPS", () => {
   const c = { ...clip("idle"), durationsMs: [75, 225] };
   assert.equal(nekoFrameIndex(c, 74), 0);

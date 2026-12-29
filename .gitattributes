@@ -1,0 +1,2 @@
+# Preserve the exact uploaded PDF, including its internal byte offsets.
+/public/resume.pdf binary

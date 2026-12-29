@@ -10,7 +10,7 @@ const mode=["fallback","reduced","anchor","throttle","nojs"].find(name=>process.
 const width=mobile?390:1440;
 const viewport={width,height:mobile?844:900};
 const label=`${width}-${mode}`;
-const hash="628f79b754e783263acee684444f5fc5953d534ffb9e6962a16a807d0364a2f3";
+const hash="134aebb48e7b69ff0311e5aa992c94b4dc4a69afeae3c7bc3576edbb48a5e234";
 
 async function main(){
  await fs.mkdir(out,{recursive:true});
@@ -96,6 +96,7 @@ async function main(){
    const pdf=await page.request.get(base+"/resume.pdf");
    assert.equal(pdf.status(),200);
    assert.match(pdf.headers()["content-type"],/application\/pdf/);
+   assert.match(pdf.headers()["cache-control"],/must-revalidate/);
    const sha256=createHash("sha256").update(await pdf.body()).digest("hex");
    assert.equal(sha256,hash);stats.resumeSHA256=sha256;
    if(process.argv.includes("--activity")){
@@ -111,6 +112,10 @@ async function main(){
    }
    await page.getByRole("link",{name:"View resume",exact:true}).click();
    const resume=page.getByRole("dialog",{name:"Resume."});
+   assert.equal(await resume.getByRole("link",{name:"View PDF"}).getAttribute("href"),"/resume.pdf");
+   const cover=await page.request.get(base+"/branding/resume-cover.webp");
+   assert.ok(cover.url().endsWith("/branding/resume-"+hash.slice(0,8)+".webp"));
+   assert.match(cover.headers()["content-type"],/image\/webp/);
    const download=resume.getByRole("link",{name:"Download PDF"});
    const file=page.waitForEvent("download");
    await download.click();

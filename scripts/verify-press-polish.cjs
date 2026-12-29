@@ -39,6 +39,7 @@ async function main(){
  });
  try{
   await page.goto(base,{waitUntil:"load",timeout:60000});
+  await page.locator("#press-startup").waitFor({state:"hidden"});
   const open=mobile?page.getByRole("link",{name:"View resume"}):page.getByRole("link",{name:"Resume",exact:true}).first();
   await open.focus();
   await page.keyboard.press("Enter");

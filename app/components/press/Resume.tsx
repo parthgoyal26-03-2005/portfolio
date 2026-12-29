@@ -6,7 +6,7 @@ import {PROFILE} from "@/app/lib/portfolio";
 import type {createResumeRig} from "./resume-scene";
 import s from "./press.module.css";
 
-const preview="/branding/resume-628f79b7.webp";
+const preview="/branding/resume-134aebb4.webp";
 let assets:Promise<[typeof import("./resume-scene"),HTMLImageElement]>|undefined;
 
 function prepareResume(){

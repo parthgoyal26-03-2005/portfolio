@@ -10,7 +10,7 @@ export type NekoDirection =
   | "north"
   | "northeast";
 export type NekoMode = "follow" | "roam" | "sleep";
-export type NekoActivity = "idle" | "walk" | "sleep" | "reaction" | "yawn";
+export type NekoActivity = "idle" | "walk" | "run" | "sleep" | "reaction" | "yawn";
 export type NekoClip = {
   frames: readonly string[];
   fps: number;
@@ -124,6 +124,53 @@ const finite = (value: number) =>
 export const NEKO_NAP_AFTER_MS = 24_000;
 export const NEKO_NAP_DURATION_MS = 8_000;
 
+const FOLLOW_REST = 6;
+const FOLLOW_START = 10;
+
+/** Viewport pursuit in pixels and seconds, independent of the roaming speed. */
+export function advanceNekoFollow(
+  position: NekoPoint,
+  velocity: NekoPoint,
+  target: NekoPoint,
+  bounds: NekoBounds,
+  deltaMs: number,
+) {
+  let { x, y } = position;
+  let { x: vx, y: vy } = velocity;
+  let moving = vx !== 0 || vy !== 0;
+  for (let remaining = Math.min(50, finite(deltaMs)); remaining > 0;) {
+    // Substeps keep rapid turns and braking stable at different refresh rates.
+    const stepMs = Math.min(remaining, 8);
+    remaining -= stepMs;
+    const dt = stepMs / 1000;
+    const dx = target.x - x, dy = target.y - y;
+    const distance = Math.hypot(dx, dy);
+    if (distance <= (moving ? FOLLOW_REST : FOLLOW_START)) {
+      vx = vy = 0;
+      break;
+    }
+    const ux = dx / distance, uy = dy / distance;
+    const gap = distance - FOLLOW_REST;
+    const speed = Math.min(1050, Math.sqrt(2 * 4400 * gap), gap * 19 + 28);
+    const ease = 1 - Math.exp(-dt / 0.055);
+    vx += (ux * speed - vx) * ease;
+    vy += (uy * speed - vy) * ease;
+    if ((vx * ux + vy * uy) * dt >= gap) {
+      x += ux * gap;
+      y += uy * gap;
+      vx = vy = 0;
+      break;
+    }
+    const nextX = x + vx * dt, nextY = y + vy * dt;
+    x = Math.min(bounds.width, Math.max(0, nextX));
+    y = Math.min(bounds.height, Math.max(0, nextY));
+    if (x !== nextX) vx = 0;
+    if (y !== nextY) vy = 0;
+    moving = true;
+  }
+  return { position: { x, y }, velocity: { x: vx, y: vy } };
+}
+
 /** Pure browser-local simulation: no timers, listeners, storage, or desktop input. */
 export class NekoController {
   private position: NekoPoint = { x: 0, y: 0 };
@@ -142,6 +189,7 @@ export class NekoController {
   private automaticSleep = false;
   private readonly activated: boolean;
   private velocity = 0;
+  private followVelocity: NekoPoint = { x: 0, y: 0 };
 
   constructor(readonly assets: NekoAssets, private readonly gentleSpeed?: number) {
     this.activated = canActivateNeko(assets);
@@ -159,6 +207,7 @@ export class NekoController {
     this.roamCycle = 0;
     this.automaticSleep = false;
     this.mode = mode;
+    this.followVelocity = { x: 0, y: 0 };
     this.reaction = false;
     if (waking && validNekoClip(this.assets.clips.yawn) && !this.paused) {
       this.reactionActivity = "yawn";
@@ -170,7 +219,10 @@ export class NekoController {
 
   setPaused(paused: boolean): void {
     this.paused = paused;
-    if (paused) this.velocity = 0;
+    if (paused) {
+      this.velocity = 0;
+      this.followVelocity = { x: 0, y: 0 };
+    }
   }
 
   setPosition(point: NekoPoint): void {
@@ -197,7 +249,7 @@ export class NekoController {
   }
 
   private clip(): NekoClip | undefined {
-    return this.activity === "walk"
+    return this.activity === "walk" || this.activity === "run"
       ? (this.assets.directionalWalk?.[this.direction] ??
           this.assets.clips.walk)
       : (this.assets.clips[this.activity] ?? this.assets.clips.idle);
@@ -207,6 +259,7 @@ export class NekoController {
     deltaMs: number,
     bounds: NekoBounds,
     reducedMotion = false,
+    responsiveFollow = false,
   ): NekoSnapshot {
     const active = this.activated;
     if (!active)
@@ -222,6 +275,7 @@ export class NekoController {
     this.position.x = Math.min(maxX, Math.max(0, this.position.x));
     this.position.y = Math.min(maxY, Math.max(0, this.position.y));
     const dt = Math.min(100, finite(deltaMs));
+    if (reducedMotion) this.followVelocity = { x: 0, y: 0 };
     if (!this.paused && !reducedMotion) {
       let next: NekoActivity = "idle";
       let gaitTime=dt;
@@ -279,7 +333,22 @@ export class NekoController {
           const dx = x - this.position.x,
             dy = y - this.position.y;
           const distance = Math.hypot(dx, dy);
-          if (distance > 4) {
+          if (responsiveFollow && this.mode === "follow") {
+            const chase = advanceNekoFollow(this.position, this.followVelocity, { x, y }, { width: maxX, height: maxY }, dt);
+            const movedX = chase.position.x - this.position.x, movedY = chase.position.y - this.position.y;
+            this.position = chase.position;
+            this.followVelocity = chase.velocity;
+            const speed = Math.hypot(chase.velocity.x, chase.velocity.y);
+            if (speed > 0 || Math.hypot(movedX, movedY) > 0.4) {
+              const angle = Math.atan2(movedY, movedX);
+              const offset = angle - directions.indexOf(this.direction) * Math.PI / 4;
+              if (Math.abs(Math.atan2(Math.sin(offset), Math.cos(offset))) > Math.PI / 6)
+                this.direction = directions[(Math.round(angle / (Math.PI / 4)) + 8) % 8];
+              next = speed > (this.activity === "run" ? 315 : 400) ? "run" : "walk";
+              // The authorized sheet has directional walks; running uses a quicker cadence.
+              gaitTime = dt * (next === "run" ? 1.75 : 1);
+            }
+          } else if (distance > 4) {
             const speed=this.gentleSpeed;
             if(speed){
               const goal=Math.min(speed,Math.max(.024,distance/650));
@@ -297,10 +366,12 @@ export class NekoController {
           }
         }
       }
-      if(next!=="walk")this.velocity=0;
+      if (next !== "walk") this.velocity = 0;
+      if (next !== "walk" && next !== "run") this.followVelocity = { x: 0, y: 0 };
       if (next !== this.activity) {
+        const sameGait = (next === "walk" || next === "run") && (this.activity === "walk" || this.activity === "run");
         this.activity = next;
-        this.elapsed = 0;
+        this.elapsed = sameGait ? this.elapsed + gaitTime : 0;
       } else this.elapsed += gaitTime;
     }
     const activity = reducedMotion ? "idle" : this.activity;
