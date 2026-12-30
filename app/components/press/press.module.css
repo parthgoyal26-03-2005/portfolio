@@ -410,7 +410,7 @@
 .enquiry label{font-size:14px;font-weight:550}
 .enquiry :is(input:not([hidden]),select,textarea){display:block;width:100%;padding:10px 12px;background:#fdfcf8;border:1px solid #bfbcb5;border-radius:5px;min-height:44px;margin-top:6px;font:400 16px var(--font-geist-sans)}
 .enquiry textarea{resize:vertical}
-.enquiry [role=alert]{color:#992910;margin-bottom:16px}
+.enquiry [role=alert]{color:#992910;margin-bottom:16px;animation:reply .22s ease-out}
 .enquiry button[disabled] svg{animation:spin .75s linear infinite}
 @keyframes spin{to{rotate:360deg}}
 .receipt{margin-top:30px;display:grid;gap:20px;justify-items:start;animation:message .34s}
