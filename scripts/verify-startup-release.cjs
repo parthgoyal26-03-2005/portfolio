@@ -103,9 +103,13 @@ async function main(){
     const response=page.waitForResponse(r=>r.url().endsWith("/api/github-stats"));
     await page.getByText("GitHub & LeetCode activity",{exact:true}).click();
     const api=await (await response).json();
-    assert.equal(api.source,"github-public-profile");
+    assert.ok(["github-public-profile","github-graphql"].includes(api.source));
     assert.ok(api.calendar?.days.length>=365);
     assert.equal(api.calendar.days.reduce((sum,day)=>sum+day.count,0),api.contributions);
+    await page.getByRole("img",{name:/GitHub, .* contributions/}).waitFor();
+    const refreshed=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/github-stats"&&new URL(r.url()).searchParams.get("refresh")==="1");
+    await page.getByRole("button",{name:"Refresh GitHub activity"}).click();
+    assert.equal((await refreshed).status(),200);
     await page.getByRole("img",{name:/GitHub, .* contributions/}).waitFor();
     await page.locator("section[aria-labelledby='github-stats-heading']").screenshot({path:path.join(out,label+"-github.jpg")});
     stats.github={source:api.source,from:api.from,to:api.to,count:api.contributions};

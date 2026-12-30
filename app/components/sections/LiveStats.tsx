@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Code2, Github, RefreshCw } from "lucide-react";
 import { SITE, SOCIAL_LINKS } from "@/app/lib/data";
 import { activityWeeks, completeRange, githubCalendar, type ActivityCalendar } from "@/app/lib/activity";
@@ -87,17 +87,22 @@ function parseCalendar(value: unknown) {
   return data && isCount(data.year) && data.year >= 2020 && data.year <= new Date().getUTCFullYear() ? githubCalendar(data.days, data.year) : null;
 }
 
-function useLiveStats<T>(url: string, parse: (value: unknown) => T | null) {
+function useLiveStats<T>(url: string, parse: (value: unknown) => T | null, refreshUpstream = false) {
   const [snapshot, setSnapshot] = useState<{ url: string; state: Remote<T> }>({ url, state: { status: "loading" } });
   const state: Remote<T> = snapshot.url === url ? snapshot.state : { status: "loading" };
   const [attempt, setAttempt] = useState(0);
+  const refreshFor = useRef<string | null>(null);
   useEffect(() => {
+    const requestUrl = refreshFor.current === url
+      ? url + (url.includes("?") ? "&" : "?") + "refresh=1"
+      : url;
+    refreshFor.current = null;
     const controller = new AbortController();
     let active = true;
     const timer = setTimeout(() => controller.abort(), 12_000);
     async function load() {
       try {
-        const response = await fetch(url, {
+        const response = await fetch(requestUrl, {
           signal: controller.signal,
           cache: "no-store",
         });
@@ -122,6 +127,7 @@ function useLiveStats<T>(url: string, parse: (value: unknown) => T | null) {
   }, [url, parse, attempt]);
 
   function retry() {
+    if (refreshUpstream) refreshFor.current = url;
     setSnapshot({ url, state: { status: "loading" } });
     setAttempt((value) => value + 1);
   }
@@ -191,7 +197,7 @@ export function LiveStats() {
   const [githubYear, setGithubYear] = useState(() => new Date().getUTCFullYear());
   const [yearMode,setYearMode]=useState(false);
   const [leetcodeYear, setLeetcodeYear] = useState(() => new Date().getUTCFullYear());
-  const github = useLiveStats(yearMode?`/api/github-stats?year=${githubYear}`:"/api/github-stats", parseGitHub);
+  const github = useLiveStats(yearMode?`/api/github-stats?year=${githubYear}`:"/api/github-stats", parseGitHub, true);
   const leetcode = useLiveStats(`/api/leetcode-stats?year=${leetcodeYear}`, parseLeetCode);
   const gh = github.state.status === "ready" ? github.state.data : null;
   const lc = leetcode.state.status === "ready" ? leetcode.state.data : null;
@@ -212,7 +218,7 @@ export function LiveStats() {
         <div className="activity-period">
           <button type="button" aria-pressed={!yearMode} onClick={()=>setYearMode(false)}>Last year</button>
           <button type="button" aria-pressed={yearMode} onClick={()=>setYearMode(true)}>Calendar year</button>
-          <button type="button" aria-label="Refresh GitHub activity" title="Refresh GitHub activity" onClick={github.retry}><RefreshCw size={16}/></button>
+          <button type="button" aria-label="Refresh GitHub activity" title="Refresh GitHub activity" disabled={github.state.status === "loading"} onClick={github.retry}><RefreshCw size={16}/></button>
         </div>
         {gh ? (
           <>

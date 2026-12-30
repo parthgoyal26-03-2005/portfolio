@@ -34,7 +34,8 @@ function load(relativePath) {
 }
 
 const { POST, GET: contactStatus } = load("app/api/contact/route.ts");
-const { GET: github } = load("app/api/github-stats/route.ts");
+const githubPath = "app/api/github-stats/route.ts";
+let github;
 const { GET: leetcode } = load("app/api/leetcode-stats/route.ts");
 const { SITE } = load("app/lib/data.ts");
 const { CONTACT_COPY, CONTACT_LIMITS } = load("app/lib/contact-copy.ts");
@@ -65,7 +66,7 @@ test("toolkit studies include the resume skills and use local brand marks withou
   assert.deepEqual(RESUME_TOOLKIT.filter(item => item.concept).map(item => item.id).sort(), ["agile", "auth", "embeddings", "llms", "pixijs", "rag", "react-flow", "responsive", "rest", "sql"]);
   assert.ok(!RESUME_TOOLKIT.some(item => ["docker", "aws", "kubernetes"].includes(item.id)));
 });
-const originalEnv = { RESEND_API_KEY: process.env.RESEND_API_KEY, RESEND_FROM_EMAIL: process.env.RESEND_FROM_EMAIL, PRESS_ENABLE_DELIVERY: process.env.PRESS_ENABLE_DELIVERY, PORTFOLIO_TEST_INBOX: process.env.PORTFOLIO_TEST_INBOX, GITHUB_ACTIVITY_TOKEN: process.env.GITHUB_ACTIVITY_TOKEN };
+const originalEnv = { RESEND_API_KEY: process.env.RESEND_API_KEY, RESEND_FROM_EMAIL: process.env.RESEND_FROM_EMAIL, PRESS_ENABLE_DELIVERY: process.env.PRESS_ENABLE_DELIVERY, PORTFOLIO_TEST_INBOX: process.env.PORTFOLIO_TEST_INBOX, GITHUB_ACTIVITY_TOKEN: process.env.GITHUB_ACTIVITY_TOKEN, GITHUB_ACTIVITY_INCLUDE_PRIVATE: process.env.GITHUB_ACTIVITY_INCLUDE_PRIVATE };
 let networkCalls;
 
 beforeEach((t) => {
@@ -74,6 +75,9 @@ beforeEach((t) => {
   process.env.PRESS_ENABLE_DELIVERY = "yes";
   delete process.env.PORTFOLIO_TEST_INBOX;
   delete process.env.GITHUB_ACTIVITY_TOKEN;
+  delete process.env.GITHUB_ACTIVITY_INCLUDE_PRIVATE;
+  modules.delete(resolve(root, githubPath));
+  ({ GET: github } = load(githubPath));
   networkCalls = 0;
   t.mock.method(globalThis, "fetch", async () => {
     networkCalls++;
@@ -270,13 +274,13 @@ test("contact times out and aborts a stalled SDK send", async (t) => {
   assert.deepEqual(await response.json(), { error: CONTACT_COPY.errors.timeout });
 });
 
-function calendarHtml(from,to,{skipLast=false,total=3}={}) {
+function calendarHtml(from,to,{skipLast=false,dayCount=3,total=dayCount}={}) {
   const cells = [];
   const labels = [];
   for (let time=Date.parse(from), index=0; time<=Date.parse(to)-(skipLast?86400000:0); time+=86400000,index++) {
     const date = new Date(time).toISOString().slice(0,10);
     cells.push(`<td id="day-${index}" data-date="${date}" data-level="${index===1?2:0}"></td>`);
-    labels.push(`<tool-tip for="day-${index}">${index===1?"3":"No"} contributions on January 2nd.</tool-tip>`);
+    labels.push(`<tool-tip for="day-${index}">${index===1?dayCount:"No"} contributions on January 2nd.</tool-tip>`);
   }
   return new Response(`<h2 id="js-contribution-activity-description">${total} contributions</h2><table class="ContributionCalendar-grid"><tr>${cells.join("")}</tr></table>${labels.join("")}`);
 }
@@ -289,10 +293,16 @@ function githubTransport(url, options) {
 }
 
 test("GitHub returns genuine zeros and matches the public rolling window and levels", async (t) => {
+  t.mock.timers.enable({ apis:["Date"], now:new Date("2026-12-30T12:00:00Z") });
+  const ranges = [];
   t.mock.method(globalThis, "fetch", async (url, init) => {
     assert.ok(init.signal instanceof AbortSignal);
-    assert.equal(init.next.revalidate,600);
-    return githubTransport(url);
+    assert.equal(init.cache,"no-store");
+    assert.equal(init.headers.get("Cache-Control"),"no-cache");
+    if (url.startsWith("https://api.github.com/")) return githubTransport(url);
+    const { searchParams: params } = new URL(url);
+    ranges.push([params.get("from"),params.get("to")]);
+    return githubTransport(url, { dayCount: params.get("from").startsWith("2026") ? 3 : 0 });
   });
   const response = await github();
   const data = await response.json();
@@ -301,10 +311,11 @@ test("GitHub returns genuine zeros and matches the public rolling window and lev
   assert.equal(data.repos, 0);
   assert.equal(data.followers, 7);
   assert.equal(data.contributions, 3);
-  assert.equal(data.calendar.days[1].level,2);
+  assert.equal(data.calendar.days[3].level,2);
   assert.equal(data.calendar.days[0].date,data.from);
   assert.equal(data.calendar.days.at(-1).date,data.to);
   assert.equal(data.source,"github-public-profile");
+  assert.deepEqual(ranges,[["2025-12-30","2025-12-31"],["2026-01-01","2026-12-30"]]);
 });
 
 test("GitHub does not present a partial contribution sum as a complete total", async (t) => {
@@ -412,33 +423,91 @@ test("GitHub exposes the selected year and explicitly marks a verified cached fa
   assert.equal(data.calendar.year, 2025);
   assert.equal(data.calendar.days[1].count, 3);
   partial=true;
-  const stale=await (await github(new Request("https://portfolio.test/api/github-stats?year=2025"))).json();
+  const stale=await (await github(new Request("https://portfolio.test/api/github-stats?year=2025&refresh=1"))).json();
   assert.equal(stale.contributions,3);
   assert.equal(stale.stale,true);
 });
 
-test("GitHub never publishes extra counts present only in the authenticated calendar", async (t) => {
+function graphResponse(from,{daily=4,total=daily,viewer=SITE.github}={}) {
+  const days=Array.from({length:365},(_,i)=>({
+    date:new Date(Date.parse(from)+i*86400000).toISOString().slice(0,10),
+    contributionCount:i===1?daily:0,
+    repository:{name:"not-for-publication"},
+  }));
+  return json({data:{viewer:{login:viewer},user:{login:SITE.github,contributionsCollection:{
+    contributionCalendar:{totalContributions:total,weeks:[{contributionDays:days}]},
+  }}}});
+}
+
+test("GitHub publishes only opted-in, owner-authenticated aggregate calendar data", async (t) => {
   process.env.GITHUB_ACTIVITY_TOKEN="mock-only";
-  let privateCount=4;
+  let queries=0;
   t.mock.method(globalThis,"fetch",async (url,init)=>{
     if(url!=="https://api.github.com/graphql"){
-      assert.equal(init.headers?.Authorization,undefined);
+      assert.equal(init.headers.get("Authorization"),null);
       return githubTransport(url);
     }
-    assert.equal(init.headers.Authorization,"Bearer mock-only");
-    const {from}=JSON.parse(init.body).variables;
-    const days=Array.from({length:365},(_,i)=>({
-      date:new Date(Date.parse(from)+i*86400000).toISOString().slice(0,10),
-      contributionCount:i===1?privateCount:0,
-    }));
-    return json({data:{user:{contributionsCollection:{contributionCalendar:{weeks:[{contributionDays:days}]}}}}});
+    queries++;
+    assert.equal(init.headers.get("Authorization"),"Bearer mock-only");
+    assert.equal(init.cache,"no-store");
+    const { query,variables }=JSON.parse(init.body);
+    assert.doesNotMatch(query,/repository|commitContributions|issueContributions|restrictedContributionsCount/i);
+    assert.equal(variables.from,"2023-01-01T00:00:00Z");
+    assert.equal(variables.to,"2023-12-31T23:59:59.999Z");
+    return graphResponse(variables.from);
   });
   const request=new Request("https://portfolio.test/api/github-stats?year=2023");
   const visible=await (await github(request)).json();
   assert.equal(visible.contributions,3);
   assert.equal(visible.source,"github-public-profile");
-  privateCount=3;
-  assert.equal((await (await github(request)).json()).source,"github-graphql-verified");
+  assert.equal(queries,0);
+  process.env.GITHUB_ACTIVITY_INCLUDE_PRIVATE="yes";
+  const auth=await (await github(request)).json();
+  assert.equal(auth.contributions,4);
+  assert.equal(auth.source,"github-graphql");
+  assert.deepEqual(auth.calendar.days[1],{date:"2023-01-02",count:4});
+  assert.equal(queries,1);
+  delete process.env.GITHUB_ACTIVITY_INCLUDE_PRIVATE;
+  assert.equal((await (await github(request)).json()).contributions,3);
+});
+
+test("GitHub falls back when the credential is not the owner or totals disagree", async (t) => {
+  process.env.GITHUB_ACTIVITY_TOKEN="mock-only";
+  process.env.GITHUB_ACTIVITY_INCLUDE_PRIVATE="yes";
+  let viewer="other-account", total=4;
+  t.mock.method(globalThis,"fetch",async (url,init)=>url==="https://api.github.com/graphql"
+    ? graphResponse(JSON.parse(init.body).variables.from,{viewer,total})
+    : githubTransport(url));
+  for (const [path,expectedViewer,expectedTotal] of [["",viewer,4],["&refresh=1",SITE.github,99]]) {
+    viewer=expectedViewer;total=expectedTotal;
+    const data=await (await github(new Request("https://portfolio.test/api/github-stats?year=2023"+path))).json();
+    assert.equal(data.source,"github-public-profile");
+    assert.equal(data.contributions,3);
+  }
+});
+
+test("GitHub refresh bypasses the latest result and coalesces rapid repeats", async (t) => {
+  t.mock.timers.enable({ apis:["Date"], now:new Date("2026-12-30T12:00:00Z") });
+  let dayCount=3, upstreamCalls=0;
+  t.mock.method(globalThis,"fetch",async url=>{
+    upstreamCalls++;
+    return url.startsWith("https://api.github.com/")
+      ? json({public_repos:dayCount,followers:10+dayCount})
+      : githubTransport(url,{dayCount});
+  });
+  const url="https://portfolio.test/api/github-stats?year=2025";
+  const loadStats=async (query="")=>(await github(new Request(url+query))).json();
+  assert.equal((await loadStats()).contributions,3);
+  dayCount=9;
+  assert.equal((await loadStats()).contributions,3);
+  const refreshed=await Promise.all([loadStats("&refresh=1"),loadStats("&refresh=1")]);
+  for(const stats of refreshed) assert.deepEqual([stats.contributions,stats.repos,stats.followers],[9,9,19]);
+  assert.equal(upstreamCalls,4);
+  dayCount=12;
+  assert.equal((await loadStats("&refresh=1")).contributions,9);
+  t.mock.timers.tick(10_001);
+  assert.equal((await loadStats("&refresh=1")).contributions,12);
+  assert.equal(upstreamCalls,6);
 });
 
 test("LeetCode rejects GraphQL errors, missing users, missing counts, and inconsistent totals", async (t) => {
