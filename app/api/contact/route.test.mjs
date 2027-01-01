@@ -274,7 +274,7 @@ test("contact times out and aborts a stalled SDK send", async (t) => {
   assert.deepEqual(await response.json(), { error: CONTACT_COPY.errors.timeout });
 });
 
-function calendarHtml(from,to,{skipLast=false,dayCount=3,total=dayCount}={}) {
+function calendarHtml(from,to,{skipLast=false,dayCount=3,total}={}) {
   const cells = [];
   const labels = [];
   for (let time=Date.parse(from), index=0; time<=Date.parse(to)-(skipLast?86400000:0); time+=86400000,index++) {
@@ -282,7 +282,7 @@ function calendarHtml(from,to,{skipLast=false,dayCount=3,total=dayCount}={}) {
     cells.push(`<td id="day-${index}" data-date="${date}" data-level="${index===1?2:0}"></td>`);
     labels.push(`<tool-tip for="day-${index}">${index===1?dayCount:"No"} contributions on January 2nd.</tool-tip>`);
   }
-  return new Response(`<h2 id="js-contribution-activity-description">${total} contributions</h2><table class="ContributionCalendar-grid"><tr>${cells.join("")}</tr></table>${labels.join("")}`);
+  return new Response(`<h2 id="js-contribution-activity-description">${total ?? (cells.length > 1 ? dayCount : 0)} contributions</h2><table class="ContributionCalendar-grid"><tr>${cells.join("")}</tr></table>${labels.join("")}`);
 }
 
 function githubTransport(url, options) {

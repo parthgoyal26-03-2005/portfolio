@@ -10,8 +10,8 @@ export function useMotion(ref:RefObject<HTMLElement|null>){
  useLayoutEffect(()=>{
   const root=ref.current!;
   const reduce=matchMedia("(prefers-reduced-motion: reduce)");
-  const compact=matchMedia("(max-height:700px), (max-height:790px) and (max-width:760px), (max-width:359px)");
-  const handheld=matchMedia("(max-width:760px)");
+  const compact=matchMedia("(max-height:700px)");
+  const handheld=matchMedia("(max-width:768px)");
   const tracks=Array.from(root.querySelectorAll<HTMLElement>("[data-track]"));
   const rigs=tracks.map(el=>({
     el,part:el.dataset.track as Part,canvas:el.querySelector("canvas")!,
@@ -27,6 +27,7 @@ export function useMotion(ref:RefObject<HTMLElement|null>){
    if(booting())window.dispatchEvent(new CustomEvent("pressstartupfinish",{detail:phase}));
   };
   const hero=root.querySelector<HTMLElement>("[data-person]")!;
+  const heroArt=hero.querySelector<HTMLImageElement>("[data-keypad-art]")!;
   const gallery=root.querySelector<HTMLElement>("[data-gallery]")!;
   const bio=root.querySelector<HTMLElement>("#about")!;
   const on=(node:EventTarget,name:string,func:EventListener)=>{
@@ -34,12 +35,13 @@ export function useMotion(ref:RefObject<HTMLElement|null>){
   };
   function request(){if(!frame&&!dead&&!document.hidden)frame=requestAnimationFrame(update)}
   const fallback=()=>{
-    root.dataset.still=String(reduce.matches||compact.matches||navigator.hardwareConcurrency<3);
+    root.dataset.still=String(reduce.matches||(!handheld.matches&&(compact.matches||navigator.hardwareConcurrency<3)));
     root.dataset.flow=String(handheld.matches);
     if(root.dataset.still==="true")finishStartup("fallback");
     rigs.forEach(r=>{r.dirty=true});request();
   };
   const sound=(detail=1)=>root.dispatchEvent(new CustomEvent("project",{detail}));
+  let navigationTimer=0;
   rigs.forEach(r=>{
    const c=r.canvas;
    const touch=(i:number)=>{
@@ -48,6 +50,7 @@ export function useMotion(ref:RefObject<HTMLElement|null>){
    on(c,"pointermove",event=>{
     if(!r.model)return;
     const e=event as PointerEvent;
+    if(e.pointerType==="touch")return;
     r.goal=e.offsetX/c.clientWidth-.5;
     r.hover=r.part==="enter"?0:r.model.hit(e);
     c.style.cursor=r.hover!==-1?"pointer":"default";r.dirty=true;request();
@@ -59,10 +62,18 @@ export function useMotion(ref:RefObject<HTMLElement|null>){
     const i=r.model.hit(event as PointerEvent);
     if(i<0)return;
     touch(i);
-    if(r.part==="pad")location.hash=["about","toolkit","work"][i];
+    if(r.part==="pad"){
+     const navigate=()=>{location.hash=["about","toolkit","work"][i]};
+     if(handheld.matches){clearTimeout(navigationTimer);navigationTimer=window.setTimeout(navigate,185)}
+     else navigate();
+    }
     if(r.part==="tools"){selected=i;root.dispatchEvent(new CustomEvent("technology",{detail:i}))}
    });
-   on(c,"webglcontextlost",()=>{r.failed=true;delete r.el.dataset.loaded;if(r.part==="pad")finishStartup("fallback")});
+   on(c,"webglcontextlost",event=>{
+    event.preventDefault();r.failed=true;delete r.el.dataset.loaded;
+    if(r.part==="pad")finishStartup("fallback");
+   });
+   on(c,"webglcontextrestored",()=>{r.failed=false;r.dirty=true;request()});
    if(r.part==="tools"){
     on(root,"play-key",e=>{selected=(e as CustomEvent).detail;touch(selected)});
     on(root,"category",e=>{category=(e as CustomEvent).detail;r.dirty=true;request()});
@@ -87,19 +98,38 @@ export function useMotion(ref:RefObject<HTMLElement|null>){
    for(const r of rigs){
     const {el,canvas,part}=r,rect=el.getBoundingClientRect();
     const heroTrack=part==="pad";
-    const p=still?1:heroTrack&&handheldFlow?0:part==="enter"?ease(innerHeight-rect.top,rect.height*.23,Math.min(rect.height,innerHeight)*.94):clamp(-rect.top/Math.max(1,rect.height-el.firstElementChild!.clientHeight));
+    // Mobile chapters stay in native document flow. The fitted media slot, not
+    // the whole section, sets the scroll range and the canvas projection.
+    const media=handheldFlow?(heroTrack?heroArt:canvas.parentElement!):el;
+    const view=handheldFlow?media.getBoundingClientRect():rect;
+    if(handheldFlow&&heroTrack&&!still&&r.dirty){
+     const host=hero.getBoundingClientRect();
+     const top=`${Math.round(view.top-host.top)}px`, height=`${Math.round(view.height)}px`;
+     if(canvas.style.top!==top)canvas.style.top=top;
+     if(canvas.style.height!==height)canvas.style.height=height;
+     const start=`${hero.offsetHeight}px`;
+     if(el.style.getPropertyValue("--work-start")!==start)el.style.setProperty("--work-start",start);
+    }else if(!handheldFlow&&heroTrack&&canvas.style.height){canvas.style.top="";canvas.style.height=""}
+    const p=still?1:handheldFlow
+     ? heroTrack ? .51*ease(innerHeight*.46-view.top,Math.min(95,view.height*.48),view.height+50)
+       : ease(innerHeight-view.top,view.height*.12,Math.min(innerHeight*.89,view.height+110))
+     :part==="enter"?ease(innerHeight-rect.top,rect.height*.23,Math.min(rect.height,innerHeight)*.94):clamp(-rect.top/Math.max(1,rect.height-el.firstElementChild!.clientHeight));
     if(heroTrack&&(p!==r.p||!el.dataset.show||still!==previousStill||handheldFlow!==previousFlow)){
      const project=p>=.72;
      if(!still&&!handheldFlow&&project&&r.p<.72)sound();
      const hideHero=!still&&!handheldFlow&&project,hideGallery=!still&&!handheldFlow&&!project;
      if(hero.inert!==hideHero)hero.inert=hideHero;
      if(gallery.inert!==hideGallery)gallery.inert=hideGallery;
-     el.style.setProperty("--leave",String(still?0:ease(p,.215,.305)));
-     el.style.setProperty("--orange",String(still?0:ease(p,.672,.72)));
+     el.style.setProperty("--leave",String(still||handheldFlow?0:ease(p,.215,.305)));
+     el.style.setProperty("--orange",String(still||handheldFlow?0:ease(p,.672,.72)));
      el.style.setProperty("--arrive",String(still||handheldFlow?1:ease(p,.69,.86)));
      el.dataset.show=String(!still&&!handheldFlow&&project);
     }
-    if(rect.bottom<0||rect.top>innerHeight){r.p=p;r.dirty=true;continue}
+    if(heroTrack&&handheldFlow){
+     const workTop=gallery.getBoundingClientRect().top;
+     el.style.setProperty("--arrive",String(still?1:.76+.24*ease(innerHeight-workTop,0,innerHeight*.43)));
+    }
+    if(view.bottom<0||view.top>innerHeight){r.dirty=true;continue}
     if(r.p!==p){el.style.setProperty("--p",String(p));r.dirty=true;r.p=p}
     if(still||r.failed||!r.model||!canvas.clientWidth)continue;
     if(r.time<0)r.time=heroTrack&&booting()?now-1080:now;
@@ -119,8 +149,8 @@ export function useMotion(ref:RefObject<HTMLElement|null>){
     }
     if(!el.dataset.loaded){
      el.dataset.loaded="yes";
+     el.dataset.firstFrameMs=String(Math.round(performance.now()));
      if(heroTrack){
-      el.dataset.firstFrameMs=String(Math.round(performance.now()));
       finishStartup("ready");
      }
     }
@@ -165,49 +195,52 @@ export function useMotion(ref:RefObject<HTMLElement|null>){
   on(window,"pageshow",fallback);
   const resize=new ResizeObserver(fallback);
   rigs.forEach(r=>resize.observe(r.el));
+  resize.observe(heroArt);
   let engaged=false,idle=0;
   function build(r:typeof rigs[number]){
    if(!r.near||r.model||r.building||r.failed||root.dataset.still==="true"||document.hidden||
-      (r.part==="pad"&&documentRoot.dataset.pressStartup==="fallback"))return;
+      (r.part==="pad"&&!handheld.matches&&documentRoot.dataset.pressStartup==="fallback"))return;
    r.building=true;
    void import("./mechanism").then(({createRig})=>{
-    if(dead||!r.near||root.dataset.still==="true"||
-       (r.part==="pad"&&documentRoot.dataset.pressStartup==="fallback"))return;
+    if(dead||!r.near||document.hidden||root.dataset.still==="true"||
+       (r.part==="pad"&&!handheld.matches&&documentRoot.dataset.pressStartup==="fallback"))return;
     r.model=createRig(r.canvas,r.part,()=>{r.dirty=true;request()});r.dirty=true;request();
    }).catch(()=>{r.failed=true;if(r.part==="pad")finishStartup("fallback");request()}).finally(()=>{r.building=false});
   }
   function schedule(){
    if(booting()){rigs.filter(r=>r.part==="pad").forEach(build);return}
    if(engaged){rigs.forEach(build);return}
-   if(handheld.matches||document.readyState!=="complete")return;
+   if(!handheld.matches&&document.readyState!=="complete")return;
    // Keep the real hero image on the critical path; initialize its rig in a browser idle slot.
    if(typeof window.requestIdleCallback!=="function"){rigs.forEach(build);return}
    if(!idle)idle=window.requestIdleCallback(()=>{
     idle=0;rigs.forEach(build);
    },{timeout:2200});
   }
+  const watch=(r:typeof rigs[number])=>handheld.matches
+    ? r.part==="pad"?heroArt:r.canvas.parentElement! : r.el;
   const observer=new IntersectionObserver(entries=>{
     for(const entry of entries){
-     const r=rigs.find(x=>x.el===entry.target)!;
-     r.near=entry.isIntersecting;
+     const r=rigs.find(x=>watch(x)===entry.target);
+     if(r)r.near=entry.isIntersecting;
     }
     schedule();
   },{rootMargin:"125px"});
-  rigs.forEach(r=>observer.observe(r.el));
+  rigs.forEach(r=>observer.observe(watch(r)));
   on(window,"scroll",request);on(window,"resize",fallback);
   on(window,"pressstartup",()=>{
    if(documentRoot.dataset.pressStartup==="fallback"){
     const pad=rigs.find(r=>r.part==="pad")!;
-    if(!pad.el.dataset.loaded){pad.failed=true;pad.model?.dispose();pad.model=null;}
+    if(!handheld.matches&&!pad.el.dataset.loaded){pad.failed=true;pad.model?.dispose();pad.model=null;}
    }
   });
   on(document,"visibilitychange",()=>{request();schedule()});
   on(window,"load",schedule);
-  const adjust=()=>{fallback();for(const r of rigs){observer.unobserve(r.el);observer.observe(r.el)}};
+  const adjust=()=>{fallback();observer.disconnect();for(const r of rigs){r.near=false;observer.observe(watch(r))}};
   const engage=()=>{if(!engaged){engaged=true;schedule()}};
-  // Paint the static keypad first on phones; activate 3D on the first interaction.
+  // Interaction promotes nearby work out of the idle queue, but is not required.
   for(const event of ["touchstart","pointerdown","keydown","wheel"])on(window,event,engage);
   on(reduce,"change",adjust);on(compact,"change",adjust);on(handheld,"change",adjust);
-  return ()=>{dead=true;cancelAnimationFrame(frame);if(idle)window.cancelIdleCallback(idle);observer.disconnect();resize.disconnect();cleanups.forEach(f=>f());rigs.forEach(r=>r.model?.dispose())};
+  return ()=>{dead=true;clearTimeout(navigationTimer);cancelAnimationFrame(frame);if(idle)window.cancelIdleCallback(idle);observer.disconnect();resize.disconnect();cleanups.forEach(f=>f());rigs.forEach(r=>r.model?.dispose())};
  },[ref]);
 }

@@ -6,9 +6,10 @@ import s from "./press.module.css";
 const bootstrap = `(() => {
  const root = document.documentElement;
  const hash = location.hash;
- const compact = "(max-height:700px), (max-height:790px) and (max-width:760px), (max-width:359px)";
- if (matchMedia("(prefers-reduced-motion: reduce)").matches || matchMedia(compact).matches ||
-     navigator.hardwareConcurrency < 3 || (hash && hash !== "#home" && hash !== "#hero")) return;
+ const desktop = matchMedia("(min-width:769px)").matches;
+ if (matchMedia("(prefers-reduced-motion: reduce)").matches ||
+     (desktop && (matchMedia("(max-height:700px)").matches || navigator.hardwareConcurrency < 3)) ||
+     (hash && hash !== "#home" && hash !== "#hero")) return;
  const nav = performance.getEntriesByType("navigation")[0];
  if (nav && nav.type === "reload") {
    try { if (Number(sessionStorage.getItem("press-position:" + location.href)) > 120) return; } catch {}

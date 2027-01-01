@@ -39,7 +39,7 @@ export function ResumeDialog({dialog,open}:{dialog:RefObject<HTMLDialogElement|n
     const started=performance.now();
     let cancelled=false,frame=0,x=0,y=0,timedOut=false;
     function draw(){
-      if(!cancelled)rig.current?.draw(x,y);
+      return !cancelled&&rig.current?.draw(x,y);
     }
     function queue(){
       cancelAnimationFrame(frame);frame=requestAnimationFrame(draw);
@@ -50,12 +50,22 @@ export function ResumeDialog({dialog,open}:{dialog:RefObject<HTMLDialogElement|n
       x=(e.clientX-r.left)/r.width-.5;y=(e.clientY-r.top)/r.height-.5;queue();
     }
     function reset(){x=0;y=0;queue()}
+    function tap(e:PointerEvent){if(e.pointerType==="touch")pointer(e)}
     function unavailable(){
       delete surface.dataset.firstFrameMs;
       finish("unavailable");
     }
-    function lost(){
-      rig.current?.dispose();rig.current=null;unavailable();
+    function lost(e:Event){
+      e.preventDefault();unavailable();
+    }
+    function showFrame(){
+      if(!draw())return unavailable();
+      surface.dataset.firstFrameMs=String(Math.round(performance.now()-started));
+      finish("ready");
+    }
+    function restored(){
+      cancelAnimationFrame(frame);
+      frame=requestAnimationFrame(()=>{if(!cancelled&&!preference.matches)showFrame()});
     }
     function changed(){
       reduce.current=preference.matches;
@@ -64,25 +74,27 @@ export function ResumeDialog({dialog,open}:{dialog:RefObject<HTMLDialogElement|n
     const timeout=window.setTimeout(()=>{timedOut=true;unavailable()},9000);
     const resize=new ResizeObserver(queue);resize.observe(surface);
     surface.addEventListener("pointermove",pointer);surface.addEventListener("pointerleave",reset);
-    surface.addEventListener("webglcontextlost",lost);preference.addEventListener("change",changed);
+    surface.addEventListener("pointerup",tap);surface.addEventListener("pointercancel",reset);
+    surface.addEventListener("webglcontextlost",lost);surface.addEventListener("webglcontextrestored",restored);
+    preference.addEventListener("change",changed);
     // First allow the native dialog and mechanical loader to paint.
     const kickoff=requestAnimationFrame(()=>{
       if(preference.matches){clearTimeout(timeout);unavailable();return}
       if(rig.current){
-        draw();surface.dataset.firstFrameMs=String(Math.round(performance.now()-started));
-        finish("ready");clearTimeout(timeout);return;
+        showFrame();clearTimeout(timeout);return;
       }
       void prepareResume().then(([module,image])=>{
         if(cancelled||timedOut||preference.matches||!dialog.current?.open)return;
         rig.current=module.createResumeRig(surface,image);
-        draw();surface.dataset.firstFrameMs=String(Math.round(performance.now()-started));
-        finish("ready");
+        showFrame();
       }).catch(()=>{if(!cancelled)unavailable()}).finally(()=>clearTimeout(timeout));
     });
     return ()=>{
       cancelled=true;clearTimeout(timeout);cancelAnimationFrame(frame);cancelAnimationFrame(kickoff);
       resize.disconnect();surface.removeEventListener("pointermove",pointer);
       surface.removeEventListener("pointerleave",reset);surface.removeEventListener("webglcontextlost",lost);
+      surface.removeEventListener("pointerup",tap);surface.removeEventListener("pointercancel",reset);
+      surface.removeEventListener("webglcontextrestored",restored);
       preference.removeEventListener("change",changed);
     };
   },[dialog,open]);

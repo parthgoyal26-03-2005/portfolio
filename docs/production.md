@@ -35,6 +35,12 @@
 - Roaming keeps the slow obstacle-aware waypoint planner and the original resting clips. Cursor follow uses a separate viewport-based motion profile and only requests frames while chasing or reacting.
 - After building, run `node scripts/verify-neko-follow.cjs --record` and again with `--compact`. The test exercises mouse input at both sizes, including slow tracking, corner-to-corner pursuit, scroll, pointer capture, and release. It writes timings and an optional recording to `PORTFOLIO_EVIDENCE`; keep recordings out of the deployment.
 
+## Mobile 3D checks
+
+- At widths up to 768px, the chapters stay in native document flow. The keypad shares the poster's reserved slot and activates without a gesture. The mobile mechanical loader never locks scrolling. The desktop camera, lighting, and full-screen intro are unchanged.
+- Run `node scripts/verify-mobile-press.cjs` for the Chromium matrix. Set `PLAYWRIGHT_ENGINE=webkit` and use its matching browser binary for the WebKit pass. Run with `--fallback 320` and `--reduced 390` to check the resilient static paths. The browser test checks pixels from rendered canvases, touch input, frame counts, and off-screen rendering. It opens the contact dialog without submitting.
+- Run `node scripts/record-press.cjs --mobile` for the touch-scroll recording. Keep screenshots, timings, and Lighthouse traces in `PORTFOLIO_EVIDENCE` outside the deployed site. Browser-emulated WebKit is not an iPhone; reserve physical-device claims for a recorded handset and browser test.
+
 ## Enquiry delivery
 
 1. Local only: start the loopback server with `PORTFOLIO_TEST_INBOX=1` to capture sample submissions in a short-lived in-memory inbox. Remove that flag outside QA. Local receipts explicitly say no email was sent.

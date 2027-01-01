@@ -65,7 +65,7 @@ function Toolkit(){
  </section>
 }
 
-export default function Press(){
+export default function Press({copyrightYear}:{copyrightYear:number}){
  const ref=useRef<HTMLElement>(null);
  const [menu,toggle]=useState(false);
  const [stats,load]=useState(false);
@@ -131,7 +131,7 @@ export default function Press(){
       <div className={s.identity}><small>Software engineer</small>
        <h1><span>Parth</span><br/><span>Goyal</span><b>.</b></h1>
       </div>
-      <Image src={press} loading="eager" fetchPriority="low" sizes="(max-width:760px) 100vw, 63vw" alt="PG mechanical keypad" className={s.heroImage}/>
+      <Image src={press} data-keypad-art="" loading="eager" fetchPriority="low" sizes="(max-width:768px) 100vw, 63vw" alt="PG mechanical keypad" className={s.heroImage}/>
       <div className={s.summary}><p>I’m a freelance full-stack developer in New Delhi. I build custom web apps, Shopify storefronts and real-time products.</p>
        <a href="#work" className={s.black}>Explore work <ArrowDown size={17}/></a>
       </div>
@@ -202,7 +202,7 @@ export default function Press(){
     <p>Independent developer. Based in New Delhi.</p></div>
    <nav aria-label="Footer">{SOCIAL_LINKS.slice(0,3).map(link=><a key={link.href} href={link.href} target="_blank" rel="noreferrer">{link.label==="Twitter"?"X / Twitter":link.label}</a>)}<a {...resumeLink}>Resume</a>
    <a href={"mailto:"+PROFILE.email}>{PROFILE.email}</a></nav>
-   <div><span>© {new Date().getFullYear()} Parth Goyal</span><a href="#home" aria-label="Back to top">Back to top <ArrowUp size={18}/></a></div>
+   <div><span>© {copyrightYear} Parth Goyal</span><a href="#home" aria-label="Back to top">Back to top <ArrowUp size={18}/></a></div>
   </footer>
   <Enquiry dialog={dialog}/>
   <ResumeDialog dialog={resume} open={resumeOpen}/>

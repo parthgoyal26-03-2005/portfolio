@@ -29,6 +29,6 @@ export default function Home() {
   return <>
     <Startup />
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(person).replace(/</g, "\\u003c") }} />
-    <Press />
+    <Press copyrightYear={new Date().getFullYear()} />
   </>;
 }
