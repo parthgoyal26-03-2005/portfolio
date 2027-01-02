@@ -1,10 +1,19 @@
 import * as T from "three";
 import {RoundedBoxGeometry} from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import {keys} from "./keys";
+import {createFaceCamera,portraitShot,ramp,readPortraitReview} from "./portrait-cinema";
 
 export type Part="pad"|"tools"|"enter";
 const ease=(v:number,a=0,b=1)=>T.MathUtils.smoothstep(v,a,b);
 const vec=(x:number,y:number,z:number)=>new T.Vector3(x,y,z);
+export type CopySlot={top:number;bottom:number};
+let artwork:Promise<(HTMLImageElement|null)[]>|undefined;
+export function warmToolkit(){
+ return artwork??=Promise.all(keys.map(key=>new Promise<HTMLImageElement|null>(resolve=>{
+  const img=new Image(192,192);
+  img.onload=()=>resolve(img);img.onerror=()=>resolve(null);img.src="/tech/"+key.id+".svg";
+ })));
+}
 
 function paint(width:number,height:number,draw:(ctx:CanvasRenderingContext2D)=>void,scale=1){
  const canvas=document.createElement("canvas");canvas.width=width*scale;canvas.height=height*scale;
@@ -16,14 +25,14 @@ function paint(width:number,height:number,draw:(ctx:CanvasRenderingContext2D)=>v
 }
 
 // Softboxes and black flags reflected in the clear layers and polished fasteners.
-function studio(){
+function studio(scale=1){
  const env=paint(256,128,c=>{
   c.scale(.5,.5);
   c.fillStyle="#353336";c.fillRect(0,0,512,256);
   for(const [x,y,w,h] of [[10,35,110,82],[148,18,39,169],[350,33,125,103],[0,208,512,22]]){
    c.fillStyle="white";c.fillRect(x,y,w,h);
   }
- });
+ },scale);
  env.mapping=T.EquirectangularReflectionMapping;
  return env;
 }
@@ -37,9 +46,10 @@ export function createRig(canvas:HTMLCanvasElement,part:Part,invalidate:()=>void
  const renderer=new T.WebGLRenderer({canvas,context,...options});
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(28,1,.025,70);
  const group=new T.Group();
- // Mobile uses direct highlights instead of compiling a prefiltered environment
- // and clearcoat shaders on the critical path. Desktop retains the original studio.
- const env=compact?null:studio();
+ // Keep the softbox reflections on the two hero objects. Mobile uses a smaller
+ // environment and a simpler acrylic shader, while the toolkit keeps direct light.
+ const studioLighting=!compact||!tools;
+ const env=studioLighting?studio(compact?.5:1):null;
  scene.environment=env;
  scene.environmentIntensity=.65;
  const keyLight=new T.DirectionalLight(0xfff8ee,2.05);
@@ -48,17 +58,19 @@ export function createRig(canvas:HTMLCanvasElement,part:Part,invalidate:()=>void
  edge.position.set(3,3,-2);
  const led=new T.PointLight(0xff4a06,1.2,3);
  scene.add(group,keyLight,edge,led,new T.HemisphereLight(0xfffdfa,0xb9a28b,.63));
- const surface=(color:number,roughness:number,metalness=0)=>compact
+ const surface=(color:number,roughness:number,metalness=0)=>!studioLighting
   ?new T.MeshPhongMaterial({color,shininess:8+(1-roughness)*105,specular:metalness>.5?0xaaa29a:0x37312d})
   :new T.MeshStandardMaterial({color,roughness,metalness});
  const steel=surface(0xe9ded2,.24,.93);
- const glass=compact?new T.MeshPhongMaterial({color:0xfafaff,transparent:true,opacity:.32,depthWrite:false,shininess:110,specular:0xaeb3c6})
+ const acrylic={color:0xfafaff,transparent:true,opacity:.32,depthWrite:false};
+ const glass=compact?studioLighting
+   ?new T.MeshStandardMaterial({...acrylic,roughness:.13,metalness:.18})
+   :new T.MeshPhongMaterial({...acrylic,shininess:110,specular:0xaeb3c6})
   :new T.MeshPhysicalMaterial({color:0xfafaff,transparent:true,opacity:.32,depthWrite:false,roughness:.095,metalness:.22,clearcoat:1,ior:1.49});
  const orange=surface(0xff4d04,.59);
  const ink=surface(0x222020,.53);
  const brass=surface(0xeea44a,.3,.84);
  const shapes=new Map<string,T.BufferGeometry>();
- const labelImages:HTMLImageElement[]=[];
  function box(parent:T.Object3D,mat:T.Material,x:number,y:number,z:number,w:number,h:number,d:number,r=.035){
   const id=[w,h,d,r].join("/");
   if(!shapes.has(id))shapes.set(id,new RoundedBoxGeometry(w,h,d,tools||compact?1:3,r));
@@ -160,17 +172,7 @@ export function createRig(canvas:HTMLCanvasElement,part:Part,invalidate:()=>void
      c.strokeStyle=c.fillStyle;c.lineWidth=23;c.beginPath();c.moveTo(685,120);c.lineTo(685,215);c.lineTo(541,215);c.moveTo(597,160);c.lineTo(541,215);c.lineTo(597,270);c.stroke();
     }
    }
-  },compact?.5:1);
-  if(tools){
-   const img=new Image(192,192);
-   labelImages.push(img);
-   img.onload=()=>{
-    const c=label.image.getContext("2d")!;
-    c.drawImage(img,82,27,220,220);c.font="bold 46px Arial";c.fillStyle="#191817";c.textAlign="center";c.fillText(keys[i].name,192,323,368);
-    label.needsUpdate=true;invalidate();
-   };
-   img.src="/tech/"+keys[i].id+".svg";
-  }
+  },compact?(tools?.5:.75):1);
   const face=new T.Mesh(new T.PlaneGeometry(w*.8,h*.8),new T.MeshBasicMaterial({map:label,transparent:true,alphaTest:.08}));
   face.position.z=.24;cap.add(face);
   return {base,slider,cap,face,label};
@@ -185,14 +187,66 @@ export function createRig(canvas:HTMLCanvasElement,part:Part,invalidate:()=>void
  const lit=surface(0xff6a21,.42);
  const related=surface(0xffcc93,.47);
  const pointed=surface(0xffffff,.32);
+ const review=readPortraitReview(),faceCamera=createFaceCamera();
+ const portraitEye=new T.Vector3(),portraitLook=new T.Vector3();
+ const finish={value:0},matchColor={value:new T.Color(0xff591b)};
+ const matchCap=hero?tops[1].clone():null;
+ if(matchCap)matchCap.onBeforeCompile=shader=>{
+  // Match the gallery ink on the lit mesh itself. No screen-space color layer.
+  shader.uniforms.pressFinish=finish;shader.uniforms.pressOrange=matchColor;
+  shader.fragmentShader="uniform float pressFinish;\nuniform vec3 pressOrange;\n"+shader.fragmentShader.replace(
+   "#include <opaque_fragment>","outgoingLight = mix(outgoingLight, pressOrange, pressFinish);\n#include <opaque_fragment>");
+ };
  let lastW=0,lastH=0,lastDpr=0,samples=0,slow=0,quality=1;
- let warm: "new"|"pending"|"ready"=compact&&renderer.extensions.has("KHR_parallel_shader_compile")?"new":"ready";
+ const canWarm=renderer.extensions.has("KHR_parallel_shader_compile");
+ let warm: "new"|"pending"|"ready"=canWarm?"new":"ready",generation=0;
  let disposed=false;
- function draw(progress:number,intro:number,tilt:number,hover:number,press:number,travel:number,category:string,selected:number){
+ let assetsReady=!tools;
+ if(tools)void warmToolkit().then(images=>{
+  if(disposed)return;
+  parts.forEach(({label},i)=>{
+   const c=label.image.getContext("2d")!;
+   if(images[i])c.drawImage(images[i],82,27,220,220);
+   c.font="bold 46px Arial";c.fillStyle="#191817";c.textAlign="center";c.fillText(keys[i].name,192,323,368);
+   label.needsUpdate=true;
+  });
+  assetsReady=true;invalidate();
+ });
+ const corners=(x:number,y:number,z:number)=>[-1,1].flatMap(i=>[-1,1].flatMap(j=>[-1,1].map(k=>vec(i*x,j*y,k*z))));
+ const bodyPoints=corners(2.05,.87,.34),keyPoints=corners(.561,.561,.238);
+ const world=[...bodyPoints,...parts.flatMap(()=>keyPoints)].map(()=>new T.Vector3());
+ function fitCopy(slot:CopySlot,tan:number,mix:number){
+  // Measure actual rig-space envelopes, excluding its contact shadow and trailing cable.
+  bodyPoints.forEach((point,i)=>group.localToWorld(world[i].copy(point)));
+  parts.forEach(({cap},j)=>keyPoints.forEach((point,i)=>cap.localToWorld(world[8+j*8+i].copy(point))));
+  const upper=1-slot.top*2,lower=1-slot.bottom*2;
+  let min=0,max=0;
+  function limits(z:number){
+   min=-Infinity;max=Infinity;
+   for(const p of world){
+    const section=(z-p.z)*tan;
+    min=Math.max(min,p.y-upper*section);max=Math.min(max,p.y-lower*section);
+   }
+  }
+  const z=portraitEye.z;
+  limits(z);
+  if(min>max){
+   let lo=z,hi=z+8;
+   for(let i=0;i<14;i++){
+    const middle=(lo+hi)/2;
+    limits(middle);if(min>max)lo=middle;else hi=middle;
+   }
+   limits(hi);portraitEye.z=T.MathUtils.lerp(z,hi,mix);
+  }
+  portraitEye.y=T.MathUtils.lerp(portraitEye.y,(min+max)/2,mix);
+  portraitLook.y=portraitEye.y;
+ }
+ function recover(){generation++;warm=canWarm?"new":"ready";lastW=0}
+ function draw(progress:number,intro:number,tilt:number,hover:number,press:number,travel:number,category:string,selected:number,portrait=false,slot?:CopySlot){
   const w=canvas.clientWidth,h=canvas.clientHeight;
   if(!w||!h||renderer.getContext().isContextLost())return false;
   const narrow=innerWidth<=768,ratio=w/h;
-  const dpr=Math.min(devicePixelRatio,narrow?1.35*quality:1.25,1750/w,narrow?Math.sqrt(590000/(w*h)):Infinity);
+  const dpr=Math.min(devicePixelRatio,narrow?(portrait?1.55:1.35)*quality:1.25,1750/w,narrow?Math.sqrt((portrait?780000:590000)/(w*h)):Infinity);
   if(w!==lastW||h!==lastH||dpr!==lastDpr){
    renderer.setPixelRatio(dpr);lastDpr=dpr;
    renderer.setSize(w,h,false);lastW=w;lastH=h;
@@ -200,10 +254,22 @@ export function createRig(canvas:HTMLCanvasElement,part:Part,invalidate:()=>void
   const focus=hero?ease(progress,.08,.61):0;
   const zoom=hero?ease(progress,.425,.79):0;
   const seat=ease(progress,.18,.78);
-  const hitDepth=ease(progress,.4,.58);
+  const hitDepth=portrait?ramp(progress,.68,.86):ease(progress,.4,.58);
+  const shot=portrait&&hero?portraitShot(review.direction,progress):null;
+  const lock=shot?ramp(progress,.77,.985):0;
   group.rotation.set(hero?-.76+.66*focus:tools?-1.04+.49*seat:-.56-.23*seat,
     (hero?-.19+.17*focus:-.18)+tilt*.105,hero?.205*(1-focus):tools?.12:.21);
   group.position.set(0,hero?-.18:tools?-.25-.98*(1-seat):-.44,0);
+  if(shot){
+   group.rotation.set(T.MathUtils.lerp(shot[4],-.07,lock),T.MathUtils.lerp(shot[5],-.04,lock)+tilt*.06*(1-lock),T.MathUtils.lerp(shot[6],0,lock));
+   group.position.y=0;
+  }else if(portrait&&tools){
+   group.rotation.set(-.95+.54*seat,-.48+.32*seat,.31-.27*seat);
+   group.position.y=-.16*(1-seat);
+  }else if(portrait&&end){
+   group.rotation.set(-.92+.59*seat,-.38+.32*seat,.30-.22*seat);
+   group.position.y=0;
+  }
   led.position.set(hero?3.9*ease(intro,.56,1)-1.95:0,-.84,.36);
   led.intensity=hero?.65+Math.sin(intro*Math.PI)*1.1:end?.75+seat+Math.max(0,travel)*2.3:.1;
   shadow.material.opacity=end?.22+.52*seat+.22*Math.max(0,travel):tools?.42:.78;
@@ -214,26 +280,64 @@ export function createRig(canvas:HTMLCanvasElement,part:Part,invalidate:()=>void
    slider.position.z=-depression+(hover===i&&!end?.055:0)-.073*Math.sin(Math.PI*ease(seatKey,.79,1));
    cap.position.z=(hero?.585:tools?.59:.72)+descend;
    if(tools){
-    base.position.z=.19+.88*(1-ease(progress,.08,.51));
+    if(portrait){
+     const wave=1-ramp(progress,.14+i%6*.041+Math.floor(i/6)*.036,.63+i%6*.045);
+     base.position.x=(i%6-2.5)*(1.075+.23*wave);
+     base.position.y=(1-Math.floor(i/6))*(1.075+.27*wave);
+     base.position.z=.19+wave*(.48+(i%6)*.15);
+     base.rotation.y=.21*wave*((i%6)-2.5);
+    }else{
+     base.position.set((i%6-2.5)*1.075,(1-Math.floor(i/6))*1.075,.19+.88*(1-ease(progress,.08,.51)));
+     base.rotation.y=0;
+    }
     cap.material=i===selected?lit:hover===i?pointed:keys[i].group===category?related:tops[2];
    }
-   if(hero&&i===2)face.material.opacity=1-ease(progress,.57,.72);
+   if(hero&&i===2){
+    cap.material=portrait?matchCap!:tops[1];
+    face.material.opacity=1-(portrait?ramp(progress,.64,.84):ease(progress,.57,.72));
+    finish.value=portrait?ramp(progress,.86,.99):0;
+   }
   });
-  // Move the lens to the orange key, then through its printed dot into the product ground.
-  const size=hero?Math.max(4.75/(narrow?.92:.542)/ratio,narrow?5.65:4.1):tools?Math.max(8.2/ratio,5.65)+1.85*(1-seat):Math.max(4.14/ratio,4.32);
-  const distance=size/(2*Math.tan(14*Math.PI/180));
-  if(hero)parts[2].cap.getWorldPosition(target);
-  const push=1-.28*ease(progress,.15,.49);
-  camera.position.set(target.x*focus,target.y*focus,distance*(hero?push:1)*(1-zoom)+(target.z+.56)*zoom);
-  camera.setViewOffset(w,h,hero&& !narrow?-w*.202*(1-focus):0,hero&&narrow?-h*.012:0,w,h);
+  if(portrait){
+   camera.fov=hero?34:tools?36:37;
+   camera.setViewOffset(w,h,0,0,w,h);
+   // Short landscape screens reserve the left column for the copy, not a thin horizontal slot.
+   const side=shot&&w>h&&h<=560?1-ramp(progress,.045,.22):0;
+   const width=shot?T.MathUtils.lerp(shot[3],7.8,side):tools?5.2+2.05*seat:3.45-1.12*seat;
+   const distance=width/(2*ratio*Math.tan(T.MathUtils.degToRad(camera.fov/2)));
+   portraitLook.set(shot?T.MathUtils.lerp(shot[1],-2.06,side):0,shot?T.MathUtils.lerp(shot[2],.12,side):tools?.06:-.94,0);
+   portraitEye.copy(portraitLook);portraitEye.z=(hero?.45:tools?.62:.45)+distance;
+   if(shot&&slot&&progress<.22&&!side)fitCopy(slot,Math.tan(T.MathUtils.degToRad(camera.fov/2)),1-ramp(progress,.045,.22));
+   if(shot)faceCamera.aim(camera,parts[2].cap,portraitEye,portraitLook,lock);
+   else{
+    camera.position.copy(portraitEye);
+    camera.up.set(0,1,0);camera.lookAt(portraitLook);
+   }
+   if(shot&&review.inspect){
+    const bounds=faceCamera.measure(camera,parts[2].cap,w,h);
+    canvas.dataset.shot=JSON.stringify({...bounds,fov:camera.fov,progress,widthPx:w,heightPx:h,dpr,direction:review.direction});
+   }
+  }else{
+   // Preserve the desktop lens and the fitted accessibility fallback.
+   camera.fov=28;camera.rotation.set(0,0,0);camera.up.set(0,1,0);
+   const size=hero?Math.max(4.75/(narrow?.92:.542)/ratio,narrow?5.65:4.1)
+    :tools?Math.max(8.2/ratio,5.65)+1.85*(1-seat):Math.max(4.14/ratio,4.32);
+   const distance=size/(2*Math.tan(14*Math.PI/180));
+   if(hero)parts[2].cap.getWorldPosition(target);
+   const push=1-.28*ease(progress,.15,.49);
+   camera.position.set(target.x*focus,target.y*focus,distance*(hero?push:1)*(1-zoom)+(target.z+.56)*zoom);
+   camera.setViewOffset(w,h,hero&&!narrow?-w*.202*(1-focus):0,hero&&narrow?-h*.012:0,w,h);
+  }
   if(warm==="new"){
    warm="pending";
+   const pass=generation;
    void renderer.compileAsync(scene,camera).catch(()=>{}).then(()=>{
+    if(disposed||pass!==generation)return;
     warm="ready";
-    if(!disposed)invalidate();
+    invalidate();
    });
   }
-  if(warm==="pending")return false;
+  if(warm==="pending"||!assetsReady)return false;
   const started=performance.now();
   renderer.render(scene,camera);
   // Ignore initial shader compilation; reduce the backing buffer only after
@@ -246,7 +350,6 @@ export function createRig(canvas:HTMLCanvasElement,part:Part,invalidate:()=>void
  }
  function dispose(){
   disposed=true;
-  for(const img of labelImages)img.onload=null;
   scene.traverse(m=>{
    if(m instanceof T.Mesh){
     m.geometry.dispose();m.material.dispose();
@@ -254,8 +357,8 @@ export function createRig(canvas:HTMLCanvasElement,part:Part,invalidate:()=>void
    }
   });
   for(const p of parts)p.label.dispose();
-  for(const asset of [grain,env,floor,lit,related,pointed,...tops])asset?.dispose();
+  for(const asset of [grain,env,floor,lit,related,pointed,matchCap,...tops])asset?.dispose();
   renderer.dispose();
  }
- return {hit,draw,dispose};
+ return {hit,draw,dispose,recover};
 }

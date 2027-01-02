@@ -11,12 +11,12 @@ const bootstrap = `(() => {
      (desktop && (matchMedia("(max-height:700px)").matches || navigator.hardwareConcurrency < 3)) ||
      (hash && hash !== "#home" && hash !== "#hero")) return;
  const nav = performance.getEntriesByType("navigation")[0];
- if (nav && nav.type === "reload") {
+ if (desktop && nav && nav.type === "reload") {
    try { if (Number(sessionStorage.getItem("press-position:" + location.href)) > 120) return; } catch {}
  }
  if (nav && nav.type === "back_forward") return;
  root.dataset.pressStartup = "loading";
- let watchdog;
+ let watchdog = 0, remaining = desktop ? 8500 : 11000, deadline = 0;
  const finish = (phase) => {
    if (root.dataset.pressStartup !== "loading") return;
    root.dataset.pressStartup = phase;
@@ -25,17 +25,30 @@ const bootstrap = `(() => {
    window.removeEventListener("keydown", escape);
    window.removeEventListener("hashchange", skip);
    document.removeEventListener("click", click);
+   document.removeEventListener("visibilitychange", armWatchdog);
    window.dispatchEvent(new Event("pressstartup"));
  };
  const completed = (event) => finish(event.detail === "ready" ? "ready" : "fallback");
  const skip = () => finish("fallback");
  const escape = (event) => { if (event.key === "Escape") skip(); };
  const click = (event) => { if (event.target.closest && event.target.closest("#press-startup-skip")) skip(); };
+ const armWatchdog = () => {
+   if (watchdog) {
+     clearTimeout(watchdog);
+     watchdog = 0;
+     remaining = Math.max(0, deadline - performance.now());
+   }
+   if (!document.hidden) {
+     deadline = performance.now() + remaining;
+     watchdog = setTimeout(skip, remaining);
+   }
+ };
  window.addEventListener("pressstartupfinish", completed);
  window.addEventListener("keydown", escape);
  window.addEventListener("hashchange", skip);
  document.addEventListener("click", click);
- watchdog = setTimeout(skip, 8500);
+ document.addEventListener("visibilitychange", armWatchdog);
+ armWatchdog();
 })();`;
 
 export function Startup(){

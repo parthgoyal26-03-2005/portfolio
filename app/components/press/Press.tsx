@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from "react";
 import Image from "next/image";
 import dynamic from "next/dynamic";
-import {ArrowDown,ArrowUp,CornerDownLeft,Plus,Menu,X,Download} from "lucide-react";
+import {ArrowDown,ArrowUp,CornerDownLeft,Plus,Download} from "lucide-react";
 import {PROFILE,JOURNEY} from "@/app/lib/portfolio";
 import {SOCIAL_LINKS} from "@/app/lib/data";
 import {RESUME_TOOLKIT} from "@/app/lib/toolkit";
@@ -17,9 +17,10 @@ import reverse from "./brand-ivory.svg";
 import {ResumeDialog, warmResume} from "./Resume";
 import Enquiry,{EmailActions} from "./Enquiry";
 import {Artwork} from "./Artwork";
+import {MenuMark,MobileNavigation,sections} from "./MobileNavigation";
+import {SceneStatus} from "./SceneStatus";
 import s from "./press.module.css";
 
-const nav=["Work","Toolkit","About","Experience","Services","Contact"];
 const LiveStats=dynamic(()=>import("@/app/components/sections/LiveStats").then(module=>module.LiveStats));
 const Companion=dynamic(()=>import("./Companion"));
 const groups=["Frontend","Backend","Databases","AI & ML","DevOps & tools"];
@@ -59,6 +60,7 @@ function Toolkit(){
    </div>
    <div data-guard="" className={s.model}>
     <canvas aria-hidden="true"/>
+    <SceneStatus/>
     <div className={s.backup}>{keys.map((k,i)=><button key={k.id} onClick={()=>select(k.group,i)}><Image width={25} height={25} src={"/tech/"+k.id+".svg"} alt="" unoptimized/>{k.name}</button>)}</div>
    </div>
   </div>
@@ -67,7 +69,7 @@ function Toolkit(){
 
 export default function Press({copyrightYear}:{copyrightYear:number}){
  const ref=useRef<HTMLElement>(null);
- const [menu,toggle]=useState(false);
+ const menuTrigger=useRef<HTMLButtonElement>(null),awayTrigger=useRef<HTMLButtonElement>(null);
  const [stats,load]=useState(false);
  const [role,chooseRole]=useState(0);
  const dialog=useRef<HTMLDialogElement>(null);
@@ -83,7 +85,11 @@ export default function Press({copyrightYear}:{copyrightYear:number}){
  function openResume(event:React.MouseEvent<HTMLAnchorElement>){
   if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||!resume.current)return;
   event.preventDefault();
-  const opener=event.currentTarget,top=scrollY;
+  launchResume(event.currentTarget);
+ }
+ function launchResume(opener:HTMLElement){
+  if(!resume.current||resume.current.open)return;
+  const top=scrollY;
   resume.current.showModal();
   showResume(true);
   resume.current.addEventListener("close",()=>{
@@ -94,8 +100,10 @@ export default function Press({copyrightYear}:{copyrightYear:number}){
  const timer=useRef(0);
  useEffect(()=>()=>clearTimeout(timer.current),[]);
  function enquire(event:React.MouseEvent<HTMLButtonElement>){
+  launchEnquiry(event.currentTarget);
+ }
+ function launchEnquiry(opener:HTMLButtonElement){
   if(dialog.current?.open)return;
-  const opener=event.currentTarget;
   const previousY=scrollY;
   ref.current?.dispatchEvent(new Event("strike"));
   clearTimeout(timer.current);
@@ -122,22 +130,24 @@ export default function Press({copyrightYear}:{copyrightYear:number}){
     <div className={s.person} data-person="">
      <header>
       <a className={s.logo} href="#home" aria-label="Parth Goyal home"><Image unoptimized src={mark} alt="" width={44} height={46}/></a>
-      <nav aria-label="Main" data-open={menu}>{nav.map(n=><a key={n} onClick={()=>toggle(false)} href={"#"+n.toLowerCase()}>{n}</a>)}<a {...resumeLink} className={s.menuResume}>Resume</a></nav>
+      <nav aria-label="Main">{sections.map(n=><a key={n} href={"#"+n.toLowerCase()}>{n}</a>)}</nav>
       <a {...resumeLink} className={s.resume}>Resume <Download size={15}/></a>
       <button data-start="" className={s.black} onClick={enquire}>Get in touch</button>
-      <button aria-label="Toggle navigation" aria-expanded={menu} onClick={()=>toggle(!menu)}>{menu?<X/>:<Menu/>}</button>
+      <button ref={menuTrigger} className={s.menuToggle} aria-label="Toggle navigation" aria-haspopup="dialog"
+       aria-controls="press-mobile-nav" aria-expanded="false"><MenuMark/></button>
      </header>
      <section className={s.intro}>
-      <div className={s.identity}><small>Software engineer</small>
+      <div className={s.identity} data-guard=""><small>Software engineer</small>
        <h1><span>Parth</span><br/><span>Goyal</span><b>.</b></h1>
       </div>
       <Image src={press} data-keypad-art="" loading="eager" fetchPriority="low" sizes="(max-width:768px) 100vw, 63vw" alt="PG mechanical keypad" className={s.heroImage}/>
-      <div className={s.summary}><p>I’m a freelance full-stack developer in New Delhi. I build custom web apps, Shopify storefronts and real-time products.</p>
+      <div className={s.summary} data-guard=""><p>I’m a freelance full-stack developer in New Delhi. I build custom web apps, Shopify storefronts and real-time products.</p>
        <a href="#work" className={s.black}>Explore work <ArrowDown size={17}/></a>
       </div>
      </section>
      <div className={s.strip}><span data-guard="">New Delhi, IN &nbsp; / &nbsp; UTC +05:30</span><i/><span data-guard="">Independent developer</span></div>
      <canvas className={s.pad} aria-hidden="true"/>
+     <SceneStatus/>
     </div>
     <Showcase/>
    </div>
@@ -192,7 +202,7 @@ export default function Press({copyrightYear}:{copyrightYear:number}){
      <EmailActions/>
     </div>
     <button className={s.enter} data-enter-key="" data-mail="" onClick={enquire} aria-label="Open project enquiry">
-     <Image src={enter} sizes="(max-width:760px) 335px, 44vw" alt="Orange Enter key over a transparent switch"/><canvas aria-hidden="true"/>
+     <Image src={enter} sizes="(max-width:760px) 335px, 44vw" alt="Orange Enter key over a transparent switch"/><canvas aria-hidden="true"/><SceneStatus/>
     </button>
    </section>
   </div>
@@ -204,6 +214,9 @@ export default function Press({copyrightYear}:{copyrightYear:number}){
    <a href={"mailto:"+PROFILE.email}>{PROFILE.email}</a></nav>
    <div><span>© {copyrightYear} Parth Goyal</span><a href="#home" aria-label="Back to top">Back to top <ArrowUp size={18}/></a></div>
   </footer>
+  <button ref={awayTrigger} className={s.awayMenu} aria-label="Open section navigation" aria-haspopup="dialog"
+   aria-controls="press-mobile-nav" aria-expanded="false"><MenuMark/></button>
+  <MobileNavigation trigger={menuTrigger} away={awayTrigger} contact={launchEnquiry} resume={launchResume}/>
   <Enquiry dialog={dialog}/>
   <ResumeDialog dialog={resume} open={resumeOpen}/>
   {companionReady&&<Companion/>}
